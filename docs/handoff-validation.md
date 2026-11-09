@@ -1,5 +1,22 @@
 # feather-handoff 驗收紀錄
 
+## cc-feather v0.32.0 Python 與 handoff 對齊（2026-11-09）
+
+來源為 sibling checkout `cc-feather`，HEAD `c783a32`（0.32.0）；相對上一版 `03c9c24`（0.30.0），移植 0.31.0 的共用 worktree 儲存區、歷史排他鎖、`unlock`、`other_stores` 與 `adopt`，以及共用儲存區寫入被拒的回報與復原。來源完整 commit、檔案雜湊及適配見 [同步清單](cc-feather-handoff-manifest.json)。0.32.0 的資源風險 runner 屬於 delegation，不在這次 handoff 同步範圍。
+
+保留 Codex 的明確呼叫、計畫審查紀錄、Windows 同 API ctime 檢查與原有回歸案例。新測試改用本地 discovery imports 與獨立的 link fixture helper，不載入 Claude 設定工具；合成測試清理僅對 Windows 暫時 sharing violation 重試。預設暫存磁碟不支援 strict realpath，且專案內的非 Git fixture 會向上找到儲存庫，因此完整驗證以 `FEATHER_LINK_TEST_DIR` 指向專案外、可寫且支援 strict realpath 的隔離目錄。ADR 0002 取代 ADR 0001 的歷史無鎖決策。
+
+驗證：
+
+- Handoff 完整回歸：`python -B -m unittest discover -s tests -p 'test_handoff*.py' -v`，413 項，393 通過、20 條件略過（593.047 秒）。略過包含 ACL 拒絕寫入無法重現、8.3 短名稱與平台專用案例；不宣稱這些條件已實測通過。完整結果：`.scratch/handoff-sync-032/final.log`。
+- Plugin setup：28 項全數通過。
+- 隔離專案公開 CLI 互通：Codex create → cc-feather read/complete/archive → Codex history，通過。
+- Python AST 語法、來源 SHA-256 與 diff 空白檢查通過。
+- mypy 未執行成功：目前 Python 環境沒有安裝該模組。
+
+未更新使用者已安裝的 plugin、未重建發行包，未 commit 或 push；cc-feather 僅作唯讀來源，原有工作區修改保留。未執行新的模型行為測試，亦未驗證 Codex desktop 實際 worktree session 的共享寫入權限。
+
+
 ## cc-feather v0.16.0 Python 與 handoff 對齊（2026-10-08）
 
 遠端 `main` 比對基準為 `da4948c53f72e0c198dcdc00dd8e48ef3a43c16d`（v0.16.0）；本機 sibling checkout 仍為 v0.14.0，因此本次使用隔離副本。相對上次 `e72aef8`，handoff 程式與測試更新來自 `de7562a`。來源檔案 SHA-256、前次基準與 Codex 適配見 [同步清單](cc-feather-handoff-manifest.json)。

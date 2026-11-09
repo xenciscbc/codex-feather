@@ -6,8 +6,8 @@ import subprocess
 from .archiving import _matching, check_archivable
 from .history import parse_history
 from .records import FIELDS, REQUIRED, STATUSES, read_work, summary, valid_time
-from .storage import HandoffError, Snapshot, Store, create_file, read_file, replace_file
-from .tracking import ensure_tracking
+from .storage import HandoffError, LockError, Snapshot, Store, create_file, read_file, replace_file
+from .tracking import ensure_tracking, require_track_choice
 from . import baseline
 from .observations import verify_for_save
 
@@ -111,6 +111,7 @@ def create_work(store: Store, name: str, raw: object) -> dict:
     tracking = payload.get("tracking", "default")
     if not isinstance(tracking, str) or tracking not in {"default", "track"}:
         raise HandoffError("input", "tracking must be default or track")
+    require_track_choice(store, tracking)
     content = f"# {title}\n" + "\n".join(f"{label}：{fields[key]}" for key, label in FIELDS.items() if key in fields) + "\n"
     warnings = []
     if "details" in payload:
@@ -236,7 +237,7 @@ def update_work(store: Store, name: str, raw: object) -> dict:
         if (after["title"], after["updated"], after["status"]) != (before["title"], before["updated"], "完成"):
             raise HandoffError("completed", "A completed work replacement must keep its title, 更新 and 狀態：完成")
         try:
-            history = parse_history(read_file(store.directory / "history.md"))
+            history = parse_history(read_file(store.history))
         except FileNotFoundError:
             history = None
         if history is not None and _matching(history, before["title"], before["updated"]):
@@ -249,6 +250,7 @@ def update_work(store: Store, name: str, raw: object) -> dict:
     tracking = payload.get("tracking", "default")
     if not isinstance(tracking, str) or tracking not in {"default", "track"}:
         raise HandoffError("input", "tracking must be default or track")
+    require_track_choice(store, tracking)
     replace_file(original, data)
     result = finish_save(store, name, tracking, payload)
     if siblings is not None:
@@ -328,7 +330,17 @@ def finish_save(store: Store, name: str, tracking: str, payload: dict) -> dict:
         from .archiving import archive_work
         try:
             # Tracking was applied above; archive_work must not run it a second time.
-            archived = archive_work(store, name, {"version": result["version"]}, apply_tracking=False)
+            archived = archive_work(store, name, {"version": result["version"]}, apply_tracking=False,
+                                    denied_as_error=False)
+        except LockError as locked:
+            if locked.code != "history-locked":
+                raise
+            # Another operation holds history: the completed work is kept as with defer_history, history unchanged.
+            return {**result, "status": "partial", "complete": False, "code": "deferred",
+                    "cause_code": "history-locked", "defer_history": True, "lock": locked.lock,
+                    "message": "Completed work saved; shared history deferred and unchanged because the history lock "
+                               f"{locked.lock['path']} is held; retry archive once it is released",
+                    "recovery": "retry-archive"}
         except (OSError, ValueError) as error:
             observed = {}
             try:

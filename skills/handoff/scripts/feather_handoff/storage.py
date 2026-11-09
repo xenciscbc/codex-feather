@@ -1,10 +1,13 @@
 """Project containment and content snapshots shared by public operations."""
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import errno
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
+import socket
 import stat
 import subprocess
 import secrets
@@ -240,7 +243,8 @@ def lazy_fetch_guard(directory: Path) -> bool:
     return True
 
 
-# Canonical project roots resolved in this process; links above them were followed once.
+# Canonical roots (Working checkouts and checkouts that hold the store) resolved strictly in this process; links
+# above them were followed once.
 _ROOTS: set[str] = set()
 
 
@@ -288,7 +292,7 @@ def _is_link(part: Path, info) -> bool:
 def check_path(path: Path) -> None:
     """Check existing ancestors before following any target, including junctions.
 
-    The walk stops at a registered project root after confirming it still resolves to itself."""
+    The walk stops at a registered root after confirming it still resolves to itself."""
     chain = [path, *path.parents]
     for index, part in enumerate(chain):
         key = os.path.normcase(str(part))
@@ -422,6 +426,139 @@ def resolve_root(value: str, exact: bool = False) -> dict:
     return _resolve_root(value, exact)[0]
 
 
+class _StoreRefused(Exception):
+    """The Handoff store of a linked worktree could not be accepted; the message is the root's reason."""
+
+
+def _git_directory(directory: Path, *arguments: str) -> str:
+    """The one path a rev-parse query reports: exactly one line, fully qualified, naming an existing directory.
+
+    A non-zero exit, empty or relative output, or more than one line, such as an older Git echoing an option it does
+    not know, is refused; nothing falls back to a relative path or the working directory."""
+    command = " ".join(arguments)
+    try:
+        result = run_git(directory, *arguments, errors="replace")
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise _StoreRefused(f"git {command} could not be run in {directory}: {error}") from None
+    if result.returncode:
+        raise _StoreRefused(f"git {command} failed in {directory}: "
+                            + (result.stderr.strip() or f"exit {result.returncode}"))
+    text = result.stdout[:-1] if result.stdout.endswith("\n") else result.stdout
+    if not text or any(character in text for character in "\r\n\0") or not _fully_qualified(text):
+        raise _StoreRefused(f"git {command} in {directory} did not report exactly one absolute path")
+    if not os.path.isdir(text):
+        raise _StoreRefused(f"git {command} in {directory} reported {text}, which is not an existing directory")
+    return text
+
+
+def _identical(first, second) -> bool:
+    try:
+        return _same(first, second)
+    except OSError as error:
+        raise _StoreRefused(f"could not compare {first} with {second}: {error}") from None
+
+
+def _common_directory(checkout: Path) -> Path | None:
+    """The repository's common directory when the Working checkout is a linked worktree, else None.
+
+    Decided only by the filesystem identities of its Git directory and the common directory, so a main checkout
+    with a separate Git directory is never linked."""
+    git_directory = _git_directory(checkout, "rev-parse", "--absolute-git-dir")
+    common = _git_directory(checkout, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return None if _identical(git_directory, common) else Path(common)
+
+
+def _main_worktree(checkout: Path, common: Path) -> Path:
+    """The strict real path of the main worktree of a linked worktree's repository.
+
+    Only the first NUL-delimited record of `git worktree list --porcelain -z` run from the Working checkout is
+    read. It must name a fully qualified path, not be marked bare, resolve strictly to an existing directory that is
+    neither the common directory nor inside it (Git reports the Git directory itself for a separate Git directory or
+    a submodule), be its own top level, hold a .git entry, and have the common directory as its Git directory."""
+    try:
+        listed = run_git(checkout, "worktree", "list", "--porcelain", "-z", errors="replace")
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise _StoreRefused(f"git worktree list could not be run: {error}") from None
+    if listed.returncode:
+        raise _StoreRefused("git worktree list --porcelain -z failed: "
+                            + (listed.stderr.strip() or f"exit {listed.returncode}"))
+    fields = listed.stdout.split("\0")
+    if "" not in fields:
+        raise _StoreRefused("git worktree list --porcelain -z reported no NUL-terminated worktree record")
+    record = fields[:fields.index("")]
+    if not record or not record[0].startswith("worktree "):
+        raise _StoreRefused("the first git worktree list record does not start with a worktree path")
+    candidate = record[0][len("worktree "):]
+    if not _fully_qualified(candidate) or "\n" in candidate:
+        raise _StoreRefused(f"the first git worktree list record has no absolute path: {candidate!r}")
+    if "bare" in record[1:]:
+        raise _StoreRefused(f"the repository's first worktree entry {candidate} is bare, so it has no main worktree "
+                            "to hold the shared Handoff store")
+    try:
+        main = Path(os.path.realpath(candidate, strict=True))
+    except FileNotFoundError:
+        raise _StoreRefused(f"the main worktree {candidate} does not exist; it may have been moved or deleted") from None
+    except OSError as error:
+        raise _StoreRefused(f"the main worktree {candidate} could not be resolved to a strict real path: {error}") from None
+    if not main.is_dir():
+        raise _StoreRefused(f"the main worktree {main} is not a directory")
+    if any(_identical(part, common) for part in [main, *main.parents]):
+        raise _StoreRefused(f"the first worktree entry {main} is the repository's Git directory or inside it "
+                            "(a separate Git directory or a submodule), not a main worktree")
+    if not _identical(_git_directory(main, "rev-parse", "--show-toplevel"), main):
+        raise _StoreRefused(f"the main worktree {main} is not its own Git top level")
+    try:
+        (main / ".git").lstat()
+    except OSError:
+        raise _StoreRefused(f"the main worktree {main} holds no .git entry") from None
+    if not _identical(_git_directory(main, "rev-parse", "--absolute-git-dir"), common):
+        raise _StoreRefused(f"the Git directory of the main worktree {main} is not the repository's common directory")
+    return main
+
+
+def _select_store(root: dict, trusted: bool) -> tuple[Path, bool, str | None]:
+    """The checkout that holds the Handoff store: (its directory, whether it came from a strict real-path resolution
+    and may be registered as a root, why it is uncertain or None).
+
+    For a Git root that is a linked worktree, the tracking state is detected in the Working checkout first and
+    reported as root["tracking"]; an untracked one keeps its records in the main worktree, accepted by _main_worktree
+    and registered as the strict real path of that worktree once its store directory passes the path check. Every
+    other root keeps the store under the root that discovery selected, strictly resolved exactly when that root is.
+    When the main worktree or the tracking state cannot be established, root["state"] becomes uncertain with the
+    reason, and the store stays under the Working checkout so reads stay partial there and every mutation is
+    refused; it never falls back to an unregistered store."""
+    checkout = Path(root["path"])
+    if root["state"] != "git":
+        return checkout, trusted, root["reason"] if root["state"] == "uncertain" else None
+    try:
+        common = _common_directory(checkout)
+        if common is None:
+            return checkout, trusted, None
+        from .tracking import detect_tracking
+        try:
+            root["tracking"] = detect_tracking(checkout)
+        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+            raise _StoreRefused(f"the tracking state of the linked worktree {checkout} could not be detected: "
+                                f"{getattr(error, 'code', type(error).__name__)}: {error}") from None
+        if root["tracking"] == "tracked":
+            return checkout, trusted, None
+        main = _main_worktree(checkout, common)
+        key = os.path.normcase(str(main))
+        registered = key in _ROOTS
+        register_root(main)
+        try:
+            check_path(main / ".feather" / "handoffs")
+        except HandoffError as error:
+            if not registered:
+                _ROOTS.discard(key)
+            raise _StoreRefused(f"the shared Handoff store under the main worktree {main} is refused: {error}") from None
+        return main, True, None
+    except _StoreRefused as refused:
+        reason = f"Handoff store discovery failed: {refused}"
+        root.update(state="uncertain", reason=reason)
+        return checkout, trusted, reason
+
+
 def legal_name(name: str) -> None:
     digits = [*map(str, range(1, 10)), "\u00b9", "\u00b2", "\u00b3"]
     reserved = {"CON", "PRN", "AUX", "NUL", *(f"COM{n}" for n in digits), *(f"LPT{n}" for n in digits)}
@@ -473,14 +610,50 @@ def read_file(path: Path) -> Snapshot:
     return Snapshot(path, data)
 
 
+# Windows errors that deny access to a path (ERROR_ACCESS_DENIED, ERROR_WRITE_PROTECT); a sharing or lock violation
+# also maps to EACCES but is a file another process holds, not a denial. Only mkdir reports winerror: a file opened
+# through the C runtime reports errno alone, and EACCES there also covers a directory already at the target path, so
+# create_file judges a failed open only when nothing exists at the target.
+_DENIED_WINDOWS = {5, 19}
+_DENIED_ERRNO = {errno.EACCES, errno.EPERM, errno.EROFS}
+
+
+def _mark_denied(error: OSError) -> None:
+    """Tag error when creating a new file or directory failed because the operating system or the session sandbox
+    denied access; the error itself propagates unchanged, so every caller keeps its own result for it.
+
+    Only creations are judged: a denied creation leaves every existing file as it was, while a failed replacement of
+    an existing target can also mean that another process holds it open or that it is read-only."""
+    winerror = getattr(error, "winerror", None)
+    if WINDOWS and winerror is not None:
+        denied = winerror in _DENIED_WINDOWS
+    else:
+        denied = error.errno in _DENIED_ERRNO
+    if denied:
+        error.handoff_creation_denied = True
+
+
+def creation_denied(error: BaseException) -> bool:
+    """Whether error is a creation in the store that _mark_denied judged denied; nothing was written by it."""
+    return isinstance(error, OSError) and getattr(error, "handoff_creation_denied", False)
+
+
 def create_file(path: Path, data: bytes) -> Snapshot:
     check_path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        _mark_denied(error)
+        raise
     check_path(path)
     try:
         handle = path.open("xb")
     except FileExistsError:
         raise HandoffError("exists", f"Existing data preserved: {path}") from None
+    except OSError as error:
+        if not os.path.lexists(path):
+            _mark_denied(error)
+        raise
     identity = None
     try:
         try:
@@ -527,6 +700,9 @@ def replace_file(snapshot: Snapshot, data: bytes) -> Snapshot:
                 descriptor = os.open(candidate, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
             except FileExistsError:
                 continue
+            except OSError as error:
+                _mark_denied(error)
+                raise
             temporary = candidate
             break
         else:
@@ -563,20 +739,57 @@ def replace_file(snapshot: Snapshot, data: bytes) -> Snapshot:
 
 
 class Store:
+    """The two locations of one invocation, each resolved on its own and never derived from the other.
+
+    project is the Working checkout: sources, Git state and their containment are read there. store_checkout is
+    the checkout that holds the Handoff store, where the ignore rules apply; directory is the store directory under
+    it, and every work file, history.md and archive/ is a direct descendant of it. Each location is registered as a
+    root only when it came from a strict real-path resolution, so the path check stops at it only after confirming
+    it still resolves to itself. uncertain maps each uncertain location ("checkout", "store") to its reason; while
+    it is nonempty every mutation is refused and reads are partial. An untracked linked worktree's store_checkout
+    is its repository's main worktree (see _select_store); every other root keeps it at the Working checkout."""
+
     def __init__(self, project: str, *, exact_root: bool = False):
-        self.root, trusted = _resolve_root(project, exact_root)
-        self.project = Path(self.root["path"])
+        root, trusted = _resolve_root(project, exact_root)
+        self.project = Path(root["path"])
         if trusted:
             register_root(self.project)
-        self.directory = self.project / ".feather" / "handoffs"
+        self.uncertain: dict[str, str] = {}
+        if root["state"] == "uncertain":
+            self.uncertain["checkout"] = root["reason"]
+        # Selection may turn the root uncertain when a linked worktree's store cannot be established.
+        self.store_checkout, store_trusted, store_reason = _select_store(root, trusted)
+        if store_trusted:
+            register_root(self.store_checkout)
+        if store_reason is not None:
+            self.uncertain["store"] = store_reason
+        shared = os.path.normcase(str(self.project)) != os.path.normcase(str(self.store_checkout))
+        # path keeps its place and meaning for callers that read only it: the directory that holds the records.
+        self.root = {**root, "path": str(self.store_checkout), "checkout": str(self.project),
+                     "store": str(self.store_checkout), "shared": shared}
+        self.directory = self.store_checkout / ".feather" / "handoffs"
+        self.history = self.directory / "history.md"
+        self.archive = self.directory / "archive"
+        self.history_lock = self.directory / LOCK_NAME
         check_path(self.directory)
 
     def require_write_root(self) -> None:
-        if self.root["state"] == "uncertain":
+        """Refuse a mutation before its first write while either location is uncertain."""
+        if "checkout" in self.uncertain:
             raise HandoffError("project-root-uncertain",
-                               f"Root discovery failed: {self.root['reason']}. No writes made. "
+                               f"Root discovery failed: {self.uncertain['checkout']}. No writes made. "
                                f"Confirm the project root, then use --project <confirmed-root> --exact-root. "
                                f"Current read scope: {self.project}")
+        if "store" in self.uncertain:
+            raise HandoffError("project-root-uncertain",
+                               f"Handoff store not established ({self.uncertain['store']}). No writes made. "
+                               f"Confirm the project root, then use --project <confirmed-root> --exact-root. "
+                               f"Current read scope: {self.directory}")
+
+    def unwritable(self, error: BaseException) -> bool:
+        """Whether error is a denied creation in the shared Handoff store, reported as store-unwritable; a
+        checkout-local store keeps each operation's previous result for the same error."""
+        return bool(self.root["shared"]) and creation_denied(error)
 
     def work_path(self, name: str) -> Path:
         legal_name(name)
@@ -598,3 +811,251 @@ class Store:
 def is_work_name(name: str) -> bool:
     """One rule for creating and listing work: a .md suffix after a nonempty stem, other than history.md."""
     return Path(name).suffix.lower() == ".md" and name.lower() != "history.md"
+
+
+# The history lock: one file in the store directory that every history mutation holds from the history read it acts
+# on until its last history write and source removal are verified. Its name does not end in .md, so it is never a
+# work file (is_work_name) and never listed as a record.
+LOCK_NAME = ".history.lock"
+# A lock older than this is reported stale: far above the expected hold time of a history mutation and well below a
+# session's typical idle time. Only unlock, on the user's decision, removes a stale lock.
+STALE_AFTER_SECONDS = 600
+
+
+class LockError(HandoffError):
+    """A result about the history lock; lock describes the lock as it was observed (see _read_lock)."""
+
+    def __init__(self, code: str, message: str, lock: dict):
+        super().__init__(code, message)
+        self.lock = lock
+
+
+def _lock_content(data: bytes) -> tuple[datetime | None, dict | None]:
+    """(creation time, holder) from a lock written by acquire_history_lock, or (None, None) for any other content,
+    such as an empty file left by a crash between the exclusive create and the write."""
+    try:
+        value = json.loads(data.decode("utf-8"))
+        created = datetime.fromisoformat(value["created"])
+    except (UnicodeError, ValueError, TypeError, KeyError):
+        return None, None
+    if (not isinstance(value, dict) or set(value) != {"created", "host", "pid"} or created.utcoffset() is None
+            or not isinstance(value["host"], str) or type(value["pid"]) is not int):
+        return None, None
+    return created, {"pid": value["pid"], "host": value["host"]}
+
+
+def _listed(path: Path) -> bool | None:
+    """Whether the parent directory lists an entry with exactly path's name; None when it cannot be listed."""
+    try:
+        with os.scandir(path.parent) as entries:
+            return any(entry.name == path.name for entry in entries)
+    except OSError:
+        return None
+
+
+def _check_lock_path(path: Path) -> bool:
+    """The path check for the lock path; True when it holds a file the tool can see only through its directory.
+
+    A file pending deletion on Windows cannot be opened, so its lstat comes from the directory entry, without a link
+    count or file identity (st_nlink 0), or fails; the path check would call the former hard-linked. Such a file is a
+    held lock that cannot be read, and nothing is ever written through it. The ancestors always pass the full path
+    check, and every other entry at the lock path, a link or a hard-linked file included, is checked and refused as
+    the path check decides."""
+    check_path(path.parent)
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        info = None
+    except OSError:
+        if _listed(path):
+            return True
+        raise
+    if info is not None and stat.S_ISREG(info.st_mode) and info.st_nlink == 0 and not _is_link(path, info):
+        return True
+    check_path(path)
+    return False
+
+
+def _unreadable(path: Path, reason: str) -> dict:
+    return {"path": str(path), "readable": False, "format_valid": False, "created": None, "holder": None,
+            "age_seconds": None, "version": None, "stale": False,
+            "message": f"The history lock exists but could not be read: {reason}"}
+
+
+def _read_lock(path: Path) -> tuple[dict, Snapshot | None]:
+    """The lock as observed now, and its snapshot when it could be read.
+
+    created is the creation time the lock holds, or the file's modification time when its content is not a lock the
+    tool wrote (format_valid false); age_seconds counts from it, and stale is true above STALE_AFTER_SECONDS. A lock
+    that exists but cannot be read, such as a lock file pending deletion on Windows, is reported with readable false
+    and no version, so unlock never matches it."""
+    try:
+        if _check_lock_path(path):
+            return _unreadable(path, "it is visible only in its directory listing, as a file pending deletion on "
+                                     "Windows is"), None
+        snapshot = read_file(path)
+        info = path.lstat()
+    except (OSError, ValueError) as error:
+        return _unreadable(path, str(error)), None
+    created, holder = _lock_content(snapshot.data)
+    valid = created is not None
+    if created is None:
+        created = datetime.fromtimestamp(info.st_mtime, timezone.utc)
+    age = int((datetime.now(timezone.utc) - created).total_seconds())
+    return {"path": str(path), "readable": True, "format_valid": valid, "created": created.isoformat(),
+            "holder": holder, "age_seconds": age, "version": snapshot.version,
+            "stale": age > STALE_AFTER_SECONDS}, snapshot
+
+
+def _held_message(lock: dict) -> str:
+    if not lock["readable"]:
+        held = "History is locked by a lock file that could not be read (for example one pending deletion on Windows)"
+    else:
+        holder = lock["holder"]
+        who = f"process {holder['pid']} on {holder['host']}" if holder else "an unrecognized holder"
+        held = f"History is locked by {who} since {lock['created']} ({lock['age_seconds']} s ago)"
+    advice = (" The lock is stale; show its holder and age to the user, and only on their decision run unlock with "
+              "its version." if lock["stale"] else " Retry once the holder finishes.")
+    return f"{held}: {lock['path']}. Nothing was changed.{advice}"
+
+
+def _held(path: Path) -> LockError:
+    lock = _read_lock(path)[0]
+    return LockError("history-locked", _held_message(lock), lock)
+
+
+class HistoryLock:
+    """A history lock this process created; release removes it only while it is still the same file."""
+
+    def __init__(self, path: Path, data: bytes, identity: tuple[int, int]):
+        self.path, self.data, self.identity = path, data, identity
+
+    def release(self) -> str | None:
+        """Remove the lock through the path check; returns why it was left in place, or None once it is gone."""
+        try:
+            current = read_file(self.path)
+            info = self.path.lstat()
+            if current.data != self.data or (self.identity[1] and (info.st_dev, info.st_ino) != self.identity):
+                return f"The history lock was replaced by another file and was left in place: {self.path}"
+            check_path(self.path)
+            self.path.unlink()
+            if os.path.lexists(self.path):
+                return f"The history lock still exists after removal: {self.path}"
+        except (OSError, ValueError) as error:
+            return f"The history lock could not be removed: {error}"
+        return None
+
+
+def acquire_history_lock(store: Store) -> HistoryLock:
+    """Create the history lock exclusively and write and flush its holder before returning, so before the history
+    read it guards.
+
+    The lock path passes the path check before the create (see _check_lock_path) and again after it, so a link or
+    hard link at the lock path, or along the chain to the registered store root, is refused. An existing lock raises
+    LockError history-locked with the lock's description. Any other failed create propagates unchanged and, only
+    when nothing exists at the lock path, is tagged by _mark_denied, so a store the session cannot write is
+    store-unwritable in a shared run. Windows reports EACCES both for a denied directory and for a lock file pending
+    deletion, and a stat of the latter comes from its directory entry or can fail, so a failed create is judged by
+    lstat and, when lstat finds nothing, by the parent directory listing, which still holds the name of a file
+    pending deletion: a regular file or a listed name is a held lock, any other entry at the path is not-file, and
+    only an absent, unlisted name is a denial. No store directory is created for the lock: a store without one has
+    no history to change."""
+    path = store.history_lock
+    if _check_lock_path(path):
+        raise _held(path)
+    created = datetime.now().astimezone().isoformat(timespec="microseconds")
+    data = (json.dumps({"created": created, "host": socket.gethostname(), "pid": os.getpid()},
+                       ensure_ascii=False) + "\n").encode("utf-8")
+    try:
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o644)
+    except FileExistsError:
+        raise _held(path) from None
+    except FileNotFoundError:
+        if not store.directory.is_dir():
+            raise HandoffError("not-found", f"No Handoff store directory at {store.directory}; "
+                               "no history to change") from None
+        raise
+    except OSError as error:
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            info = None
+        except OSError:
+            if _listed(path):
+                raise _held(path) from None
+            raise error from None
+        if info is not None:
+            if not stat.S_ISREG(info.st_mode):
+                raise HandoffError("not-file", f"The history lock path is not a regular file: {path}") from None
+            raise _held(path) from None
+        if _listed(path):
+            raise _held(path) from None
+        _mark_denied(error)
+        raise
+    identity = (0, 0)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            opened = os.fstat(handle.fileno())
+            identity = (opened.st_dev, opened.st_ino)
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        check_path(path)
+    except BaseException:
+        # Remove only the possibly partial lock this call created, matched by file identity; the error propagates.
+        try:
+            if identity[1]:
+                check_path(path)
+                current = path.lstat()
+                if (current.st_dev, current.st_ino) == identity:
+                    path.unlink()
+        except (OSError, ValueError):
+            pass
+        raise
+    return HistoryLock(path, data, identity)
+
+
+def with_history_lock(lock: HistoryLock, action):
+    """Run action while holding lock and remove the lock afterwards, including when action raises a handled error.
+
+    An interruption that is not an Exception, such as KeyboardInterrupt or SystemExit, leaves the lock in place as a
+    crash does; it is then reported, not broken. When the lock cannot be removed after action returned, the result
+    keeps its status and reports the lock left in place as lock_left."""
+    try:
+        result = action()
+    except Exception:
+        lock.release()
+        raise
+    problem = lock.release()
+    if problem is not None:
+        result = {**result, "lock_left": {"path": str(lock.path), "message": problem}}
+    return result
+
+
+def unlock_history(store: Store, raw: object) -> dict:
+    """Remove a stale history lock whose content is unchanged since the user saw it, on the user's decision.
+
+    raw is {"version": "<the lock version a history-locked result reported>"}. A missing or changed lock is
+    conflict and a lock not older than STALE_AFTER_SECONDS is not-stale; both change nothing. The removal goes
+    through the path check and rereads the lock first, so only that same content is removed."""
+    store.require_write_root()
+    if not isinstance(raw, dict) or set(raw) != {"version"} or not isinstance(raw["version"], str):
+        raise HandoffError("input", "Unlock input must be a JSON object containing only the lock version")
+    path = store.history_lock
+    _check_lock_path(path)
+    if not os.path.lexists(path) and not _listed(path):
+        raise LockError("conflict", f"No history lock exists at {path}; nothing was removed",
+                        {"path": str(path), "present": False})
+    lock, snapshot = _read_lock(path)
+    if snapshot is None or lock["version"] != raw["version"]:
+        raise LockError("conflict", f"The history lock changed since it was reported; nothing was removed. Show "
+                        f"the current holder and age to the user before deciding again: {path}", lock)
+    if not lock["stale"]:
+        raise LockError("not-stale", f"The history lock is {lock['age_seconds']} s old, not older than "
+                        f"{STALE_AFTER_SECONDS} s; nothing was removed: {path}", lock)
+    require_current(snapshot)
+    check_path(path)
+    path.unlink()
+    if os.path.lexists(path):
+        raise HandoffError("changed", f"The history lock still exists after removal: {path}")
+    return {"status": "ok", "complete": True, "removed": True, "lock": lock}

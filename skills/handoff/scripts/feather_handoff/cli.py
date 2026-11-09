@@ -11,7 +11,10 @@ from .baseline import unique_object
 
 
 def error_code(error: Exception, store: Store | None, command: str | None) -> str:
-    """A missing file is not-found only within the selected project; any other missing file is an I/O failure."""
+    """A missing file is not-found only within the Working checkout or the checkout that holds the store; any other
+    missing file is an I/O failure."""
+    if store is not None and store.unwritable(error):
+        return "store-unwritable"
     if not isinstance(error, FileNotFoundError):
         return getattr(error, "code", "io")
     name = error.filename
@@ -20,7 +23,9 @@ def error_code(error: Exception, store: Store | None, command: str | None) -> st
     if store is None or not isinstance(name, (str, bytes, os.PathLike)):
         return "io"
     target = Path(os.path.normcase(os.path.abspath(os.fsdecode(name))))
-    return "not-found" if target.is_relative_to(os.path.normcase(str(store.project))) else "io"
+    within = any(target.is_relative_to(os.path.normcase(str(location)))
+                 for location in (store.project, store.store_checkout))
+    return "not-found" if within else "io"
 
 
 def input_payload():
@@ -64,6 +69,11 @@ def main() -> int:
     archive.add_argument("--work", required=True)
     commands.add_parser("clear", parents=[root_options], help="JSON {source, version, ids} on stdin")
     commands.add_parser("seal", parents=[root_options], help="JSON {version, ids, destination} on stdin")
+    commands.add_parser("unlock", parents=[root_options],
+                        help="Remove a stale, unchanged history lock on the user's decision: JSON {version} on stdin")
+    commands.add_parser("adopt", parents=[root_options],
+                        help="Move records the user confirmed from another checkout's store into this store: JSON "
+                             "{source, works?, history?, archives?} on stdin")
     history = commands.add_parser("history", parents=[root_options])
     history.add_argument("--work")
     history.add_argument("--from-date")
@@ -97,6 +107,12 @@ def main() -> int:
         elif args.command == "seal":
             from .history_mutations import seal_history
             result = seal_history(store, input_payload())
+        elif args.command == "unlock":
+            from .storage import unlock_history
+            result = unlock_history(store, input_payload())
+        elif args.command == "adopt":
+            from .adopt import adopt_records
+            result = adopt_records(store, input_payload())
         elif args.command == "history":
             from .history import query_history
             result = query_history(store, work=args.work, date_from=args.from_date,
@@ -107,12 +123,20 @@ def main() -> int:
     except (OSError, UnicodeError, ValueError) as error:
         code = error_code(error, store, getattr(args, "command", None))
         result = {"status": "error", "complete": False, "code": code, "message": str(error)}
+        if getattr(error, "lock", None) is not None:
+            # history-locked, not-stale and an unlock conflict report the lock as observed, version included.
+            result["lock"] = error.lock
+        if code == "store-unwritable":
+            # No fallback: a denied store is reported, never replaced by a location in the Working checkout.
+            result.update(store=str(store.directory), access="write", message=(
+                f"The Handoff store {store.directory} is not writable: {error}. The session needs write access to "
+                f"{store.directory}; nothing was written in the Working checkout in its place."))
     except Exception as error:
         result = {"status": "error", "complete": False, "code": "internal",
                   "message": f"{type(error).__name__}: {error}"}
     if store is not None:
         result["root"] = store.root
-        if store.root["state"] == "uncertain" and result["status"] != "error":
+        if store.uncertain and result["status"] != "error":
             result.update(operation_status=result["status"], status="partial", complete=False)
     print(json.dumps(result, ensure_ascii=False))
     return 2 if result["status"] in {"error", "partial"} or (

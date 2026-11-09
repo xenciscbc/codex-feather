@@ -67,3 +67,11 @@ _Avoid_: 將規則安裝視為另裝一份 skill，或視為已啟動背景服�
 **安裝器**：
 負責部署 Feather 各項能力，使目標環境具備使用條件的工具。
 _Avoid_: 將安裝器的範圍限縮為交接功能或入口宣告。
+
+**交接儲存區（Handoff store）**：
+存放某份儲存庫交接工作、歷史與封存的共同位置；未追蹤交接的 linked worktree 與主 worktree 共用，明確選定根目錄或追蹤交接的 checkout 使用自己的位置。
+_Avoid_: 把存放交接的位置等同於目前工作來源所在的 checkout。
+
+**工作 checkout（Working checkout）**：
+目前 session 操作來源的 checkout，交接的環境與來源基準描述此處；交接儲存區可位於另一份 checkout。
+_Avoid_: 因為讀到另一個 checkout 的交接便切換工作位置。

@@ -18,7 +18,9 @@ Plugin 提供四個明確入口：`$handoff-list` 列出目前專案的交接清
 
 需要辨識接續環境時，可加上選填的 `環境：`（worktree、分支、commit 與相關未提交檔案）、`驗證：`（命令、工作目錄、時間及結果）與 `決策：`（決定及原因）。舊交接格式繼續可用。接續前會核對相關現況，分支不同時不會自行切換，commit 相同也不代表未提交內容已驗證。
 
-交接資料預設被 Git 忽略；若你指定要追蹤，或原本就已追蹤，skill 會尊重這個選擇，不自行暫存或提交。非 Git 專案也可使用。新 session 要使用同一份專案目錄，跨 worktree 的檔案同步由使用者處理。
+交接資料預設被 Git 忽略；若你指定要追蹤，或原本就已追蹤，skill 會尊重這個選擇，不自行暫存或提交。非 Git 專案也可使用。未追蹤交接的 linked worktree 共用主 worktree 的交接儲存區；來源基準與環境仍描述目前工作的 checkout。明確 root 與追蹤交接的 checkout 保留本地儲存。共用儲存區不可寫入時回報 `store-unwritable`，不改存 worktree 內。
+
+清單的 `other_stores` 會報告其他 checkout 遺留的工作、歷史與封存，以及掃描是否完整。這些紀錄不自動搬移；使用者確認來源 checkout、工作檔、歷史條目與封存後，才以 `adopt` 搬入目前儲存區，驗證目標後才移除來源。同名或內容衝突保留兩邊供釐清。
 
 ## 列出交接清單
 
@@ -76,7 +78,7 @@ Plugin 提供四個明確入口：`$handoff-list` 列出目前專案的交接清
 
 共同歷史持續保留。歷史位置有既有目錄或無法讀寫時，skill 會保留原交接檔並回報阻礙；不會替換既有資料來強行完成。
 
-每項工作由一個寫入者維護，所有工作的共同歷史也共用一個寫入者。主 Agent 會依序處理歸檔、清除及歷史封存；已知其他 session 正在寫歷史時，先保留完成版交接，待對方完成再歸檔。這是協調規則，沒有跨 session 鎖定保證；多個 session 同時工作時需另外協調共同歷史的寫入者。
+每項工作仍由一個寫入者維護。歸檔、清除與歷史封存持有共同歷史鎖；`history-locked` 會回報持有者與鎖齡。完成保存遇鎖時保留完成版，待持有者結束後以 `archive` 重試。`unlock` 只在使用者明確決定後移除內容未變、超過十分鐘的鎖。
 
 > 用 handoff 查閱 config-audit 的歷史。
 
@@ -135,9 +137,9 @@ Claude memory 情境也使用同一入口：基本搜尋包含 `claude-memory-di
 `claude-memory-project-non-git` 必須在 Git repository 外的暫存目錄 prepare，否則素材實際上會成為外層 repository 的子目錄，入口會拒絕。專案定位的其他情境名稱與原生回覆驗收準則可從 prepare 的 `--help` 及產生的 `review.json` 查閱。Claude memory 的實際結果見 [外部交接驗收紀錄](claude-memory-validation.md)；既有 Feather 行為見 [交接驗收紀錄](handoff-validation.md)。
 
 
-## cc-feather v0.30.0 對齊
+## cc-feather v0.32.0 對齊
 
-Python 工具與交接格式對齊 cc-feather v0.30.0（`03c9c24`），可沿用同一專案的 `.feather/handoffs`。CLI 的 `--project` 與 `--exact-root` 可放在子命令前後，使用錯誤也會回傳 JSON。詳細紀錄更新會保護後續章節與檔案基準；完成保存與歸檔失敗會回報已保存的狀態與復原方式，避免重複完成身份。清除或封存會檢查可能尚未歸檔的工作與衝突標記。
+Python 工具與交接格式對齊 cc-feather v0.32.0（`c783a32`），可沿用同一專案的 `.feather/handoffs`。CLI 的 `--project` 與 `--exact-root` 可放在子命令前後，使用錯誤也會回傳 JSON。詳細紀錄更新會保護後續章節與檔案基準；完成保存與歸檔失敗會回報已保存的狀態與復原方式，避免重複完成身份。清除或封存會檢查可能尚未歸檔的工作與衝突標記。
 
 章節邊界採 Markdown ATX 規則：最多三個前導空格、井號後接空格／Tab 或行尾的標題，都能保護後續手動內容；四格縮排或 `##Notes` 仍屬正文。空白工作標題會使讀取與清單回傳 `partial`，保留原檔並標示格式待確認。
 
