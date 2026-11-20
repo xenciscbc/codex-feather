@@ -1,5 +1,23 @@
 # 交接檔案工具驗收
 
+## 2026-11-20：cc-feather v0.42.1 同步
+
+來源固定為 cc-feather `005ec3c3979c34d7cb9220930dc77d186e6715dc`，已用 `git ls-remote origin HEAD` 核對遠端；前次基準為 v0.41.0 的 `350fb979f136253b7f6d1a137da3ea9d689092fc`。48 個來源檔的 SHA-256 與 Codex 調整記錄於 [同步清單](cc-feather-handoff-manifest.json)。
+
+同步 `writing.text_value` 的控制字元拒絕規則：標題與欄位拒絕 C0／DEL；多行 details／replacement 只允許 TAB、LF、CR。保留既有 NUL 與單行換行錯誤行為，其餘控制字元的錯誤會指出欄位、字元碼與位置，且不寫入任何資料。Windows 路徑需保留字面反斜線。舊紀錄中的控制字元仍可讀取，更新其他欄位時保留原內容；修正上游標頭換行測試以直接建立這類舊格式 fixture。
+
+保留 Codex 的 ctime、型別、UTF-8 與測試環境調整。0.42.0 的 per-Plan Review level 屬於 Claude 審查流程，不納入共享 handoff runtime 的同步。
+
+驗證環境：Windows、Python 3.11.9。
+
+- 直接受影響測試：工具 14 項、標頭邊界 11 項，全部通過。
+- 完整 handoff 回歸：`python -B -m unittest discover -s tests -p "test_handoff_*.py" -v`，416 項，396 項通過、20 項略過，無失敗，571.369 秒。`FEATHER_LINK_TEST_DIR` 使用專案外、支援嚴格 realpath 的隔離目錄。略過涵蓋 POSIX、8.3 短檔名、管理分享、符號連結權限及此環境無法有效建立拒絕存取權限的案例；這些條件不算已驗證。完整記錄：`.scratch/cc-handoff-sync-v0421-tests.log`。
+- Plugin 安裝整合測試：28 項全部通過，86.794 秒。
+- 來源雜湊、runtime 語法與 `git diff --check`：通過。
+- 額外執行 `mypy --check-untyped-defs`：32 個來源檔中有 4 檔、18 個既有錯誤。從修改前 HEAD 匯出同一範圍重跑，診斷逐字一致；本次沒有新增型別錯誤，也未把既有問題標為通過。
+
+型別比對記錄：`.scratch/cc-handoff-sync-v0421-typing.log`、`.scratch/cc-handoff-sync-v0421-typing-baseline.log`。安裝整合記錄：`.scratch/cc-handoff-sync-v0421-plugin-tests.log`。
+
 ## 2026-11-20：cc-feather v0.41.0 同步
 
 來源固定為 cc-feather `350fb979f136253b7f6d1a137da3ea9d689092fc`，已用 `git ls-remote origin HEAD` 核對遠端；前次基準為 v0.32.0 的 `c783a3211f1c4daa412cb265f89cb891b1a20f5f`。來源雜湊與 Codex 調整記錄於 [同步清單](cc-feather-handoff-manifest.json)。
