@@ -14,3 +14,5 @@ Unfinished means `進行中` or `受阻`. A `record_status: 完成待歸檔` ite
 Read the full record and check current workspace evidence using the shared source comparison procedure when a baseline exists, or manual checks otherwise. Before acting, summarize progress, workspace changes since the record, next action, and blockers in the user's language. This summary is not a confirmation gate.
 
 Treat the record as context, not authorization. Continue the currently authorized work, correct outdated facts, and maintain the same handoff under the shared write and completion rules.
+
+When a complete result shows no unfinished work, mention that completed work can be viewed with `$handoff-history`; do not open history automatically.

@@ -1,11 +1,12 @@
 {
   "source": "https://github.com/xenciscbc/cc-feather.git",
-  "commit": "c783a3211f1c4daa412cb265f89cb891b1a20f5f",
-  "version": "0.32.0",
-  "captured_at": "2026-11-09T01:20:05.249359+00:00",
+  "commit": "350fb979f136253b7f6d1a137da3ea9d689092fc",
+  "version": "0.41.0",
+  "captured_at": "2026-11-20T01:09:31.301752+00:00",
   "files": {
-    "skills/handoff-list/SKILL.md": "b562d942b11492129014e321e95219b405e7313a341d46add87c7d588b6b4b19",
-    "skills/handoff-resume/SKILL.md": "c3b01fad2b3ec19eb2d9c532f22a1328bc7670fea4b3dea2c2c8ecbfc1f24760",
+    "skills/handoff-history/SKILL.md": "171fc9484ee0dfb0560dda436db75880ef457b504aceebdfeb959095e0a117d7",
+    "skills/handoff-list/SKILL.md": "4cb68d49aea6d224f270703d14e4451bb3c6b9a7a550faa807102ac28d959d89",
+    "skills/handoff-resume/SKILL.md": "dae764e50a5fea1293fa13ee6303825fdc290d87640b4793ba571805b968da0b",
     "skills/handoff-save/SKILL.md": "5486b652a8185a8cd519e5753febd7e97d1c8363548a59e3d219206ee4301d53",
     "skills/handoff-tidy/SKILL.md": "c4ae47301309e51212e285ba3f07e76e2f2a304f347519f7f141eedcd849ad7e",
     "skills/handoff/SKILL.md": "cc4887062566df45d358941edd8f9787da8ebb95bc55c2daed38493e3b44e041",
@@ -13,7 +14,7 @@
     "skills/handoff/references/claude-memory-location.md": "d30eb3ddbc5de81fe1e47f764639808c660c984439924bc6d0db86812b54a19d",
     "skills/handoff/references/claude-memory.md": "2e6b0e4c5cbfee9b1529c02f98efd0fa43e9d190af85cf7651ffaf697dffa93d",
     "skills/handoff/references/snapshots.md": "f1b439a4695aec5e2d07dfc1624bfd55eb4c5efac0f3304ce503d5e001a0846d",
-    "skills/handoff/references/tool.md": "fecd69287f7987dfe4269768a7f01b8ed5ef3248418cf3e19b30cba005fa8aa5",
+    "skills/handoff/references/tool.md": "6c60e8afdb04bf390214581415f91f99160f5941d7b922e1eb06327dbc3b8cf9",
     "skills/handoff/scripts/feather_handoff/__init__.py": "734d59568233868e61dffbbad4cbc721b40a94d169cf965221d51f534e5470d2",
     "skills/handoff/scripts/feather_handoff/adopt.py": "0f98ce3fe6bd898e997d247a13fa5ba55b65a615f25391329b2fb9046618fe20",
     "skills/handoff/scripts/feather_handoff/archiving.py": "e62db72f21a45fa9438f582091b9258538cca22cd9b02932d4a401c9f7ad60f8",
@@ -39,7 +40,7 @@
     "tests/test_handoff_history_boundaries.py": "1e40e15d06556f9b359855cb0b0a47f7fcd919f5565edee346dd99bdc32e7b5d",
     "tests/test_handoff_history_lock.py": "5834d6e3761f5964e085fefd4f7906964fa09b4cfcf40060160b662f55bd4b31",
     "tests/test_handoff_links.py": "ce850df0e845cee3bc112dfafd35263fa6688bbeb1b377fd9f882f04a14ab91a",
-    "tests/test_handoff_local_fixes.py": "c5e8cca771c1d464eb3b6abea0cf1e4368605e0bdc64508d96157d9ebb61232a",
+    "tests/test_handoff_local_fixes.py": "74b958636b7f9a191b7cb61e1baeda55a2316cdf501499d05a1058fe76dfcc8f",
     "tests/test_handoff_mutations.py": "c3fbd0636766df448eabd2c27892caf0c911d49e77d1983b178cf217c3d90e50",
     "tests/test_handoff_other_stores.py": "daf45a9d82f2c4f8044105d41f8f2b117eb1b03234268054042b64c3d2b01d89",
     "tests/test_handoff_roots.py": "0169e6d0e9497b9f31bb56f7f4dac8fc642fbd9e80dd9d7a7db12401c1fb6384",
@@ -56,10 +57,10 @@
     "tests": "Use local unittest discovery imports and retain all codex-feather regression cases, including Windows/non-Windows ctime and LF/CRLF baseline replacements. Import upstream Git-helper/lookup, tracking-probe, header-boundary and tidy-merge suites; adapt the existing link fixture to the absolute Git resolver. Import shared-store, checkout, history-lock, other-store, adopt and unwritable-store suites using local discovery imports and a handoff-only link helper, without loading Claude configuration tooling. Retry only transient Windows sharing violations during synthetic fixture cleanup. Run link fixtures outside this repository on a strict-realpath-capable volume so non-Git cases cannot discover the parent repository.",
     "tracking": "Retain the shared cc-feather tracking marker for cross-runtime interoperability.",
     "ctime": "Retain codex-feather same-API ctime checks and non-Windows cross-API ctime checks; preserve prior regression tests.",
-    "skill": "Keep Codex explicit invocation through agents/openai.yaml and automatic plan-review bookkeeping. Preserve unresolved review claims under current project guidance without importing Claude Acceptance-gate passes, HELD or Dispatch-record workflows. Adopt Git-unavailable/promisor recovery and handoff-tidy with a Codex entry, analyst routing via feather-delegation and inherited read/write confirmation boundaries.",
-    "scope": "Shared handoff runtime and references through cc-feather 0.32.0, including the 0.31.0 shared worktree store, history lock, other_stores and adopt. The 0.32.0 resource-risk runner and delegation policy are separate from handoff and are not imported.",
+    "skill": "Keep Codex explicit invocation through agents/openai.yaml and automatic plan-review bookkeeping. Preserve unresolved review claims under current project guidance without importing Claude Acceptance-gate passes, HELD or Dispatch-record workflows. Adopt Git-unavailable/promisor recovery and handoff-tidy with a Codex entry, analyst routing via feather-delegation and inherited read/write confirmation boundaries. Adapt handoff-history to Codex explicit invocation and prefer the user/client timezone before the host-offset fallback.",
+    "scope": "Shared handoff runtime and references through cc-feather 0.41.0. Upstream handoff runtime is unchanged since 0.32.0. Import the explicit read-only history entry and Python UTF-8 stdin guidance/test; leases, merge-upstream and Claude configuration/delegation workflows remain outside the handoff scope.",
     "typing": "Keep explicit JSON-container and file-identity annotations in observations.py, the string-list annotation in writing.py, and explicit None branches in archiving.py so mypy --check-untyped-defs passes without changing runtime behavior.",
-    "encoding": "Document UTF-8 decoding for captured output and the PowerShell Console.OutputEncoding setting observed in native trials. Add a public CLI read regression under cp950 and cp1252; the shared runtime already emits UTF-8 and needs no encoding change."
+    "encoding": "Document UTF-8 decoding for captured output and the PowerShell Console.OutputEncoding setting observed in native trials. Add a public CLI read regression under cp950 and cp1252; the shared runtime already emits UTF-8 and needs no encoding change. Require PYTHONIOENCODING=utf-8 on Python JSON producers, or explicit UTF-8 when writing input files."
   },
-  "previous_commit": "03c9c24be6a9a60fca4037c9ccd3d0e77d0d85bd"
+  "previous_commit": "c783a3211f1c4daa412cb265f89cb891b1a20f5f"
 }

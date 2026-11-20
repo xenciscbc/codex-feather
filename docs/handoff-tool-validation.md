@@ -1,5 +1,21 @@
 # 交接檔案工具驗收
 
+## 2026-11-20：cc-feather v0.41.0 同步
+
+來源固定為 cc-feather `350fb979f136253b7f6d1a137da3ea9d689092fc`，已用 `git ls-remote origin HEAD` 核對遠端；前次基準為 v0.32.0 的 `c783a3211f1c4daa412cb265f89cb891b1a20f5f`。來源雜湊與 Codex 調整記錄於 [同步清單](cc-feather-handoff-manifest.json)。
+
+兩個版本間 handoff Python runtime 沒有上游變更；保留 Codex 既有 ctime 一致性檢查與型別調整。新增明確呼叫、唯讀的 `handoff-history` 入口，並同步空清單提示、Python JSON 產生端的 UTF-8 指引與上游文件回歸測試。歷史入口優先採用使用者／客戶端時區，未提供時才依主機 offset 回退。cc-feather 的 leases、merge-upstream 與 Claude 設定／分派流程不屬於此次 handoff 同步範圍。
+
+驗證環境：Windows、Python 3.11.9。
+
+- 初次 handoff 全套：415 項，150 項略過，其餘通過，204.401 秒。主要略過原因是預設 `R:\Temp` 不支援嚴格 realpath；改用支援嚴格路徑解析的專案外隔離目錄重跑。
+- 設定 `FEATHER_LINK_TEST_DIR` 至支援嚴格 realpath 的專案外隔離目錄後，handoff 全套重跑：415 項，395 項通過、20 項略過，無失敗，419.925 秒。略過包含 POSIX 專用案例、8.3 短檔名、不可用的管理分享，以及此環境無法建立有效拒絕存取權限的案例；這些平台／權限條件未獲本次實測驗證。
+- Plugin 安裝整合測試：28 項全部通過，71.992 秒。
+- UTF-8 公開 CLI 測試：2 項通過，涵蓋 cp950／cp1252 環境下中文與 emoji 的產生、完成歸檔與歷史查詢。
+- 來源雜湊、Python 語法、handoff skill 相對連結、明確呼叫 policy、十個 plugin skills 數量與 `git diff --check`：通過。
+
+測試記錄：`.scratch/cc-handoff-sync-v041-tests.log`、`.scratch/cc-handoff-sync-v041-tests-verified.log`、`.scratch/cc-handoff-sync-v041-plugin-tests.log`。上述為發布前驗證，未修改已安裝 plugin cache；新入口的模型實際操作演練尚未執行。發布內容見 [v1.9.0](release-1.9.0.md)。
+
 ## 2026-10-21：cc-feather v0.30.0 同步
 
 來源固定為 cc-feather `03c9c24be6a9a60fca4037c9ccd3d0e77d0d85bd`，已透過遠端 HEAD 核對；前次基準為 v0.16.0 的 `da4948c53f72e0c198dcdc00dd8e48ef3a43c16d`。38 個上游來源檔的 SHA-256 與移植差異記錄於 [同步清單](cc-feather-handoff-manifest.json)。共享 runtime 保留既有 ctime／讀取前後一致性檢查，另補上 mypy 所需的型別標註與明確空值分支。
