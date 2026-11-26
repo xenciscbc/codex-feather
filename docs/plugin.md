@@ -1,6 +1,6 @@
 # Feather 原生 plugin
 
-Feather 的原生 plugin 包含 `handoff`、`handoff-list`、`handoff-save`、`handoff-resume`、`handoff-history`、`handoff-tidy`、`setup`、`model`、`auto-on` 與 `auto-off`。Plugin 管理這些 skills 的取得與載入；setup skill 呼叫既有安裝器，分別管理 handoff 自動維護入口，以及五角色 TOML、delegation 執行時 skill 與精簡分工入口；model skill 引導修改角色模型與推理強度。沒有自動安裝 hook，也不會在安裝 plugin 時修改全域指引。
+Feather 的原生 plugin 包含 `handoff`、`handoff-list`、`handoff-save`、`handoff-resume`、`handoff-history`、`handoff-tidy`、`test-design`、`test-speedup`、`setup`、`model`、`auto-on` 與 `auto-off`。Plugin 管理這些 skills 的取得與載入；setup skill 呼叫既有安裝器，分別管理 handoff 自動維護入口，以及五角色 TOML、delegation 執行時 skill 與精簡分工入口；model skill 引導修改角色模型與推理強度。沒有自動安裝 hook，也不會在安裝 plugin 時修改全域指引。
 
 ## 安裝與首次設定
 
@@ -11,7 +11,7 @@ codex plugin marketplace add xenciscbc/codex-feather
 codex plugin add codex-feather@codex-feather
 ```
 
-開新 session，確認十個 skills 列出，再說：「使用 setup」。LLM 先列出目前專案與使用者範圍的兩項元件狀態，包括來源、規則入口與衝突，再詢問要執行的操作、元件與範圍。只要求查詢時不會安裝。也可直接說「只在目前專案安裝 handoff 自動維護規則」、「全域安裝分派規則與 agent」或「在目前專案安裝兩者」；已指定的選擇不會重複詢問。
+開新 session，確認十二個 skills 列出，再說：「使用 setup」。LLM 先列出目前專案與使用者範圍的兩項元件狀態，包括來源、規則入口與衝突，再詢問要執行的操作、元件與範圍。只要求查詢時不會安裝。也可直接說「只在目前專案安裝 handoff 自動維護規則」、「全域安裝分派規則與 agent」或「在目前專案安裝兩者」；已指定的選擇不會重複詢問。
 
 `handoff` 管理交接自動維護入口，使用 plugin 已提供的 skill；已有工作交接時，依其規則在重要進展、受阻與完成時更新。`delegation` 同時管理五角色檔案、執行時 skill 與分派入口；`all` 表示兩者。兩項可使用不同範圍，安裝、更新、遷移與移除互不綁定。套用前列出所選範圍的預覽，套用後核對結果；確認角色、skill 與指引載入仍需新 session。
 
@@ -40,6 +40,10 @@ python '<setup.py>' remove --project 'D:/work/my-project' --scope project --comp
 ```
 
 新安裝兩者同範圍時是一筆交易；若分別選擇專案 handoff 與全域 delegation，則各自預覽與執行。Plugin handoff 的檢查會區分 skill 來源、已受管理入口及尚未確認的 session 載入；不以 plugin 檔案存在推定入口已安裝。
+
+## 測試技能
+
+`$test-design` 依需求或現有功能提出能抓出具體缺陷的最小測試，不執行測試或修改程式。`$test-speedup` 先做靜態分析、保留建議的採用狀態，經使用者授權後才量測；支援 `show`、`prune` 與 `--full`。兩者都保留明確呼叫模式，不需要 setup 安裝外部設定；詳見[測試技能](testing-skills.md)。
 
 ## 自動計畫審查
 

@@ -1,5 +1,25 @@
 # 交接檔案工具驗收
 
+## 2026-11-26：cc-feather v0.48.0 同步與測試技能
+
+來源固定為遠端 main 的 `fbde1ae3871980f578952680f3201be6b43fa1e4`（0.48.0），前次基準為 `005ec3c3979c34d7cb9220930dc77d186e6715dc`（0.42.1）。使用隔離副本抓取並核對遠端 HEAD；原本 sibling cc-feather checkout 保持不變。[Handoff 清單](cc-feather-handoff-manifest.json) 記錄 49 個來源檔，[測試技能清單](cc-feather-testing-manifest.json) 記錄 12 個來源檔，雜湊皆由固定 commit 的 Git blob 計算。
+
+這段期間 handoff runtime、references 與技能規則沒有上游變更。同步的是 13 個 handoff 測試檔：補上 subprocess timeout、每模組建立一次 Git worktree 模板並複製至獨立 fixture、重播已準備的儲存區資料，以及適合的案例改由同程序 CLI entry point 執行。標頭邊界案例使用 explicit root；CLI／環境與 Windows 檔案 handle 邊界仍啟動真實程序。保留全部原有測試方法、資料規模及 assertions，另加入模板副本的 worktree 身份測試。修正 roots／mutations 兩個模組遺留的 discovery import。
+
+加入 plugin 專用 `test-design`、`test-speedup` 與後者的 Python 紀錄工具，保留明確呼叫，適配 Codex 的授權、分派與時區，未移植 Claude 的 Claims、lease、驗收 gate 或資源 Runner。`related-tests` 仍需另行設計 Codex 的設定契約，理由見[測試技能](testing-skills.md)。Standalone 安裝元件不變。
+
+驗證環境：Windows、Python 3.11.9。`FEATHER_LINK_TEST_DIR`、`TEMP`、`TMP` 指向專案外且支援 strict realpath 的本機暫存目錄。完整回歸與 plugin 測試的程序移除宿主注入的 `GIT_CONFIG_COUNT`、`GIT_CONFIG_KEY_n`、`GIT_CONFIG_VALUE_n` 覆寫，不修改任何 Git 設定檔。
+
+- 完整 handoff 回歸：相同 `unittest discover -s tests -p "test_handoff_*.py"` 範圍，417 項，408 項通過、9 項條件略過，無失敗，352.767 秒。略過為 6 項 POSIX 專用案例、1 項不可用的 8.3 短檔名與 2 項符號連結權限案例；不算已驗證。記錄：`.scratch/sync-v048-handoff-full.log`／`.json`；執行器 `.scratch/validate_sync.py` 僅隔離上述環境值並記錄結果。
+- Speed-up record：`python -B -m unittest discover -s tests -p "test_speedup_record.py" -v`，39 項全部通過，24.313 秒；涵蓋位置、hash、增量分析、狀態決策、stale version、量測比較、版本來源、show/prune、輸入錯誤與 launcher。記錄：`.scratch/sync-v048-speedup-tests.log`。
+- Plugin setup：28 項全部通過，70.569 秒；fixture 含兩個新技能。記錄：`.scratch/sync-v048-plugin-tests.log`。
+- 公開 CLI 互通：Codex `record-run` → cc-feather `read`／`decide` → Codex `show`，store version、item key 與 declined 狀態一致。
+- 61 個來源雜湊、Python 語法、兩個技能的 `quick_validate`、相對連結與 `git diff --check` 通過。新 Python package 與上游的差異僅為 docstring 與空紀錄提示中的 Codex 呼叫名稱。
+
+前兩輪同步前量測未取得有效的整套通過結果：第一輪另遇到既有 discovery import 問題；兩輪都在跨模組測試後遇到 Git `missing config value GIT_CONFIG_VALUE_0`。已定位為 Windows 的環境替換／還原未保留宿主注入的空值，單獨執行失敗案例可通過；移除僅屬測試程序的覆寫後進行完整回歸。因此不以這兩輪失敗資料宣稱效能改善比例。診斷記錄：`.scratch/sync-environment-diagnostic.log`。
+
+未執行新的模型行為演練、跨平台實測或型別檢查；未更新已安裝 plugin、發布版本、重建獨立執行檔或 commit／push。原有工作區修改保留。
+
 ## 2026-11-20：cc-feather v0.42.1 同步
 
 來源固定為 cc-feather `005ec3c3979c34d7cb9220930dc77d186e6715dc`，已用 `git ls-remote origin HEAD` 核對遠端；前次基準為 v0.41.0 的 `350fb979f136253b7f6d1a137da3ea9d689092fc`。48 個來源檔的 SHA-256 與 Codex 調整記錄於 [同步清單](cc-feather-handoff-manifest.json)。

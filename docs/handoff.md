@@ -137,9 +137,9 @@ Claude memory 情境也使用同一入口：基本搜尋包含 `claude-memory-di
 `claude-memory-project-non-git` 必須在 Git repository 外的暫存目錄 prepare，否則素材實際上會成為外層 repository 的子目錄，入口會拒絕。專案定位的其他情境名稱與原生回覆驗收準則可從 prepare 的 `--help` 及產生的 `review.json` 查閱。Claude memory 的實際結果見 [外部交接驗收紀錄](claude-memory-validation.md)；既有 Feather 行為見 [交接驗收紀錄](handoff-validation.md)。
 
 
-## cc-feather v0.41.0 對齊
+## cc-feather v0.48.0 對齊
 
-Python 工具與交接格式對齊 cc-feather v0.41.0（`350fb97`），可沿用同一專案的 `.feather/handoffs`。CLI 的 `--project` 與 `--exact-root` 可放在子命令前後，使用錯誤也會回傳 JSON。詳細紀錄更新會保護後續章節與檔案基準；完成保存與歸檔失敗會回報已保存的狀態與復原方式，避免重複完成身份。清除或封存會檢查可能尚未歸檔的工作與衝突標記。
+Python 工具與交接格式已核對至 cc-feather v0.48.0（`fbde1ae`），可沿用同一專案的 `.feather/handoffs`。0.42.1 至 0.48.0 的 handoff runtime 與規則未變，本次同步測試的 fixture 共用、程序呼叫縮減與逾時限制；新測試技能另見[測試技能](testing-skills.md)。CLI 的 `--project` 與 `--exact-root` 可放在子命令前後，使用錯誤也會回傳 JSON。詳細紀錄更新會保護後續章節與檔案基準；完成保存與歸檔失敗會回報已保存的狀態與復原方式，避免重複完成身份。清除或封存會檢查可能尚未歸檔的工作與衝突標記。
 
 章節邊界採 Markdown ATX 規則：最多三個前導空格、井號後接空格／Tab 或行尾的標題，都能保護後續手動內容；四格縮排或 `##Notes` 仍屬正文。空白工作標題會使讀取與清單回傳 `partial`，保留原檔並標示格式待確認。
 

@@ -10,7 +10,7 @@
   "interface": {
     "displayName": "Codex Feather",
     "shortDescription": "Guided role setup and resumable work handoffs.",
-    "longDescription": "Includes handoff, handoff-list, handoff-save, handoff-resume, handoff-history, handoff-tidy, setup, model, auto-on and auto-off. Set up custom roles and agent guidance, choose role models and reasoning for a session or permanently, and preserve resumable work handoffs.",
+    "longDescription": "Includes handoff, handoff-list, handoff-save, handoff-resume, handoff-history, handoff-tidy, test-design, test-speedup, setup, model, auto-on and auto-off. Set up custom roles and agent guidance, preserve resumable handoffs, design focused tests and track test speed-up recommendations.",
     "developerName": "xenciscbc",
     "category": "Productivity",
     "capabilities": ["Read", "Write"],

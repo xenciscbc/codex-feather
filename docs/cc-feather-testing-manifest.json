@@ -1,0 +1,29 @@
+{
+  "source": "https://github.com/xenciscbc/cc-feather.git",
+  "commit": "fbde1ae3871980f578952680f3201be6b43fa1e4",
+  "version": "0.48.0",
+  "captured_at": "2026-11-26T09:11:30.970362+00:00",
+  "files": {
+    "skills/test-design/SKILL.md": "959ad8f478323bb885ac2a25b3606c779b4c469f548e38045b7087d6a4130e4b",
+    "skills/test-design/references/guidelines.md": "4603d4eeeaaf96378774b525a17e15969ee8982597fab451ec5173a57edc4014",
+    "skills/test-speedup/SKILL.md": "468dd105a93c46801f3c79848abb873a539920e4748c6d2e062954c2c20f0abf",
+    "skills/test-speedup/references/test-criteria.md": "bb8b34647d6ab5f039edf47fd0902e76b8142814067b9e0c0ff58dba0e769a7c",
+    "skills/test-speedup/scripts/feather_speedup/__init__.py": "366cb7df2ed33d109d8bfeb27133464e20239d26d4b74836d2e65228f8a1f307",
+    "skills/test-speedup/scripts/feather_speedup/cli.py": "ae857ddf13702e9ff076a653a503c395d93c42fa32c126c83464795c7989f704",
+    "skills/test-speedup/scripts/feather_speedup/commands.py": "38855373aa8016b3e14a152f09861a42906e1ff9a1fc4aebee49c8f0265b9380",
+    "skills/test-speedup/scripts/feather_speedup/location.py": "f656b5e5ada91ffd5ed1bd5bab77b97cdecd4d4d32677d302f41d1707013f9c3",
+    "skills/test-speedup/scripts/feather_speedup/store.py": "e4d6fab21ebb22ee07949178f151886caacb848b38444667ae531e01ebf588e2",
+    "skills/test-speedup/scripts/feather_speedup/versions.py": "3aed603ed83a06f5e1042d15c152e38791c9a36f68734049c5a01ffef000e9ca",
+    "skills/test-speedup/scripts/speedup.py": "86a98a966f9dcc457157481915f063678dd051aa62013368dbd162100f45c6a5",
+    "tests/test_speedup_record.py": "45d5cbda8fa2a8e150c0cdfc80023d49fd72e1809f95d3fc5962a25cafdaaebc"
+  },
+  "adaptations": {
+    "invocation": "Preserve upstream explicit-only invocation using agents/openai.yaml; remove Claude frontmatter and resolve launchers from the loaded Codex skill directory.",
+    "workflow": "Keep test design and speed-up recommendations separate from implementation authorization. Use the available feather-delegation skill only when delegation is authorized and available. Replace Claude Claims, leases, acceptance gates and resource Runner references with self-contained resource-safety guidance; no Runner is shipped.",
+    "runtime": "Import the Speed-up record Python package with Codex skill names in docstrings and the empty-record message. It reuses the adjacent Codex handoff package and preserves the upstream JSON protocol and store schema.",
+    "tests": "Import public entry-point and launcher tests using local unittest discovery imports and existing handoff fixtures; no tests that merely pin skill prose are imported.",
+    "packaging": "Plugin skills only. The standalone installer still manages handoff and delegation. Do not copy test-speedup without the adjacent handoff package.",
+    "excluded": "related-tests is a Claude configuration toggle tied to its delegation, declared test-suite catalogue and landing/release gates; it needs a separate Codex design.",
+    "source_verification": "Pinned to an isolated local clone fetched from GitHub main, matching remote HEAD fbde1ae3871980f578952680f3201be6b43fa1e4. Source hashes are SHA-256 of Git blob bytes, independent of checkout line-ending conversion."
+  }
+}

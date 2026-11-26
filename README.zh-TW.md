@@ -13,7 +13,7 @@
 
 ### 原生 Codex plugin
 
-Repository 包含 `handoff`、`handoff-list`、`handoff-save`、`handoff-resume`、`handoff-history`、`handoff-tidy`、`setup`、`model`、`auto-on` 與 `auto-off` 十個 skills 的 plugin 封裝。可透過 Git marketplace 安裝已發布版本：
+Repository 包含 `handoff`、`handoff-list`、`handoff-save`、`handoff-resume`、`handoff-history`、`handoff-tidy`、`test-design`、`test-speedup`、`setup`、`model`、`auto-on` 與 `auto-off` 十二個 skills 的 plugin 封裝。可透過 Git marketplace 安裝已發布版本：
 
 ```powershell
 codex plugin marketplace add xenciscbc/codex-feather
@@ -33,6 +33,8 @@ Codex 可能以 `codex-feather:handoff` 等 plugin 命名空間顯示技能；�
 例如：「用 setup 只安裝目前專案的 handoff 自動維護規則」、「用 setup 全域安裝 agent 分派規則與角色，保留 handoff 現況」或「用 setup 在目前專案安裝兩者」。單純安裝 plugin 不會寫入這些外部設定。來源 setup 需要 Python 3.11+ 與 PyYAML（`requirements-setup.txt`）。
 
 更新 plugin 後，再請 setup 同步外部設定；移除 plugin 前，先讓 setup 清理受管理的角色與入口。既有獨立交接 skill 須明確選擇切換，setup 不會再安裝重複副本。詳見 [plugin 設定與生命週期](docs/plugin.md)。`v1.0.1` 及更早 tag 不含本次 plugin 封裝。
+
+Plugin 另提供明確呼叫的 `$test-design`（靜態測試設計）與 `$test-speedup`（加速建議、增量分析與選擇性量測）。加速決策與量測保存在 `.feather/test-speedup/`；執行測試須有該量測範圍的授權。詳見[測試技能](docs/testing-skills.md)。這兩個技能隨 plugin 提供，不包含在獨立 handoff 安裝器內。
 
 ### 獨立安裝器
 
