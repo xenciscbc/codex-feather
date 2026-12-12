@@ -1,10 +1,10 @@
 """Known-answer trials; acceptance expectations stay outside the model workspace."""
 ROLES = {
     "scout": ("gpt-6-luna", "low", "read-only"),
-    "analyst": ("gpt-6.1-sol", "high", "workspace-write"),
+    "analyst": ("gpt-6.3-astra", "high", "workspace-write"),
     "mech-executor": ("gpt-6-luna", "medium", "workspace-write"),
-    "executor": ("gpt-6.1-sol", "medium", "workspace-write"),
-    "security-executor": ("gpt-6.1-sol", "high", "workspace-write"),
+    "executor": ("gpt-6.3-astra", "high", "workspace-write"),
+    "security-executor": ("gpt-6.3-astra", "high", "workspace-write"),
 }
 
 SCENARIOS = {

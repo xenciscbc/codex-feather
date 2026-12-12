@@ -65,7 +65,12 @@ class TrialTest(unittest.TestCase):
                 result = self.run_trial("prepare", trial, "--scenario", scenario)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(len(list((trial / "home/agents").glob("*.toml"))), 5)
-                self.assertEqual(self.run_trial("check", trial).returncode, 0)
+                checked = self.run_trial("check", trial)
+                self.assertEqual(checked.returncode, 0, checked.stderr)
+                guidance = (trial / "workspace/AGENTS.md").read_text(encoding="utf-8").splitlines()
+                for role, config in json.loads(checked.stdout)["configured"].items():
+                    defaults = config["dispatch_defaults"]
+                    self.assertIn(f"| {role} | {defaults['model']} | {defaults['reasoning']} |", guidance)
 
     def test_mechanical_result_and_scope_are_checked(self):
         with tempfile.TemporaryDirectory() as temporary:
