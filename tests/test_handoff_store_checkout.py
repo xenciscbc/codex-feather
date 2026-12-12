@@ -29,7 +29,6 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "skills/handoff/scripts"
-TOOL = SCRIPTS / "handoff.py"
 TOOL_REFERENCE = ROOT / "skills/handoff/references/tool.md"
 sys.path.insert(0, str(SCRIPTS))
 
@@ -129,12 +128,7 @@ class StoreBase(unittest.TestCase):
         return tuple(map(int, match.groups()))
 
     def run_tool(self, project: Path, *args, payload=None, expected=0, exact=False) -> dict:
-        data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else b""
-        code, output, errors = handoff_in_process.call(project, [*(["--exact-root"] if exact else []), *args], data)
-        # The subprocess read its output as UTF-8 text with universal newlines.
-        stdout = io.TextIOWrapper(io.BytesIO(output), encoding="utf-8").read()
-        self.assertEqual(code, expected, stdout + errors)
-        return json.loads(stdout)
+        return handoff_in_process.run_json(self, project, *args, payload=payload, expected=expected, exact=exact)
 
     def invoke(self, project: Path, *args, payload=None) -> tuple[int, dict]:
         """The CLI entry point in this process, starting like a fresh tool process with no registered root."""

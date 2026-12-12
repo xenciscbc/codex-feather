@@ -13,16 +13,22 @@ Windows、Python 3.11.9、Git 2.43.0.windows.1。最初的 handoff 測試遇到 
 | unittest discovery 範圍 | 通過 | 略過 | 失敗或錯誤 |
 | --- | ---: | ---: | ---: |
 | `test_handoff*.py` | 408 | 9 | 0 |
-| `test_leases*.py` | 123 | 0 | 0 |
+| `test_leases*.py` | 129 | 0 | 0 |
 | `test_plugin_setup.py` | 28 | 0 | 0 |
 | `test_speedup_record.py` | 39 | 0 | 0 |
 | `test_snapshot_deployment.py` | 2 | 0 | 0 |
 
-共 600 項通過。略過的 9 項為 6 項 POSIX 專用案例、1 項本機未產生的 8.3 短檔名與 2 項缺少符號連結權限的案例。
+提交後審查修正完成，再次執行以上五組測試，共 606 項通過。略過的 9 項為 6 項 POSIX 專用案例、1 項本機未產生的 8.3 短檔名與 2 項缺少符號連結權限的案例。
 
 另用兩邊的公開 CLI 操作同一組臨時 worktree。Codex 讀取 cc-feather 建立的交接，核對版本和 checkout 對應，補回遺失的 Git 鎖，拒絕第二次取得，再依原版本接管。cc-feather 能辨識新鎖與新持有者，使用舊 ID 歸還得到 `changed-hands`。新持有者歸還後，原有檔案變更仍在。嚴格唯讀情境另用 Git 查詢，核對臨時專案的 35 個檔案內容均未改動。
 
 獨立 analyst 以該次操作的 JSON 進行情境試用，確認 `held` 時停止、唯讀要求下跳過租約工具。依回饋補明單次取得會保留租約。這次試用沒有在已安裝的 plugin 啟動新 session。兩個技能的 `quick_validate`、明確呼叫設定、相對連結、`git diff --check` 及 handoff 與 leases 共 22 個 Python 檔案的 `mypy --check-untyped-defs` 都通過。
+
+### 提交後審查
+
+以 `efebd8b` 重現同一秒續租後舊版本仍能接管、異常租約被補鎖或刪除、空白 checkout 誤選目前目錄、停放檢查逾時中斷歸還，以及操作失敗時漏報殘留短期鎖。增加六項回歸測試，涵蓋這五種情況與清單內的補鎖、清理結果。續租和歸還共用持有者檢查，取得短期鎖後仍會重新讀取租約。交接測試共用 JSON 輸入、輸出與結束碼檢查。
+
+修正後再用兩邊的公開 CLI 驗證。Codex 續租後，cc-feather 能讀取含微秒的活動時間，以舊版本接管得到 `changed`，以新版本接管成功。Codex 拒絕原持有者歸還，能讀取 cc-feather 續租後的版本。最後由新持有者歸還，確認 Git 鎖已移除。
 
 ## 2026-11-26：cc-feather v0.48.0 同步與測試技能
 

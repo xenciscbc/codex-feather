@@ -51,8 +51,13 @@ def run_local(test, *args, payload=None, raw=None, expected=0) -> dict:
 
 def run_tool(test, *args, payload=None, expected=0) -> dict:
     """In-process `HandoffToolTest.run_tool`: the payload's JSON, or empty input when there is none."""
-    data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else b""
-    code, output, errors = call(test.project, args, data)
+    return run_json(test, test.project, *args, payload=payload, expected=expected)
+
+
+def run_json(test, project, *args, payload=None, expected=0, exact=False, ensure_ascii=False) -> dict:
+    """Exercise the CLI for a selected checkout with the subprocess helper's JSON and newline handling."""
+    data = json.dumps(payload, ensure_ascii=ensure_ascii).encode("utf-8") if payload is not None else b""
+    code, output, errors = call(project, ["--exact-root", *args] if exact else args, data)
     # The subprocess helper reads its output as UTF-8 text with universal newlines.
     stdout = io.TextIOWrapper(io.BytesIO(output), encoding="utf-8").read()
     test.assertEqual(code, expected, stdout + errors)

@@ -12,9 +12,11 @@ from datetime import timedelta
 from pathlib import Path
 import subprocess
 import unittest
+from unittest import mock
 
 import test_leases_tool
 from test_leases_locks import LockBase
+from feather_leases import park
 
 
 class ParkBase(LockBase):
@@ -54,6 +56,14 @@ class ParkBase(LockBase):
 
 
 class ParkTest(ParkBase):
+    def test_containment_timeout_skips_detach_and_returns_the_lease(self):
+        before = self.head(self.wt1)
+        lease_id = self.acquire(self.main, self.wt1)["lease"]["lease_id"]
+        with mock.patch.object(park, "_default_target", side_effect=subprocess.TimeoutExpired("git", 5)):
+            result = self.park(self.wt1, lease_id)
+        self.assert_not_parked(result, "state-unknown", before, self.wt1)
+        self.assert_released(result, self.wt1)
+
     def test_a_clean_worktree_merged_into_the_default_branch_is_detached_there_and_released(self):
         self.work(self.wt1, "one.txt")
         self.merge(self.main, "wt1")

@@ -5,17 +5,12 @@ moved items leave the source; a full merge then completes the source, which the 
 note restricting moved and remaining items is copied word for word and stays in the active source (spec Acceptance
 item 9, Testing Decisions). Two merges into one target are carried by sequential updates, the second made with the
 version the first returned and built from the content it saved (handoff tidy write edges spec, Acceptance item 5)."""
-import io
-import json
 import os
 from pathlib import Path
 import tempfile
 import unittest
 
 import handoff_in_process
-
-
-ROOT = Path(__file__).resolve().parents[1]
 
 ITEM_A = "- 項目A：核對 readiness 端點的 timeout。"
 ITEM_B = "- 項目B：補上 port 設定的說明。"
@@ -58,12 +53,7 @@ class HandoffTidyMergeTest(unittest.TestCase):
 
     def run_tool(self, *args, payload=None, expected=0) -> dict:
         # --exact-root keeps every operation inside the temporary project, never the repository's own .feather/.
-        data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else b""
-        code, output, errors = handoff_in_process.call(self.project, ["--exact-root", *args], data)
-        # The subprocess read its output as UTF-8 text with universal newlines.
-        stdout = io.TextIOWrapper(io.BytesIO(output), encoding="utf-8").read()
-        self.assertEqual(code, expected, stdout + errors)
-        return json.loads(stdout)
+        return handoff_in_process.run_json(self, self.project, *args, payload=payload, expected=expected, exact=True)
 
     def read(self, work: str) -> dict:
         return self.run_tool("read", "--work", work)

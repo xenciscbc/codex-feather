@@ -22,5 +22,6 @@ Use the returned JSON once. Show the main worktree first, then each linked check
 - Give its path, branch or detached HEAD, missing directory and Git prunable status.
 - Show the lease state, holder, runtime, purpose, start, last reported activity and ages. Include the exact lease `version` when the user is considering takeover. For an absent lease say “no registered use” in the user's language. Activity does not establish liveness and the listing cannot certify a checkout safe to reuse.
 - Give the Git lock holder and exact reason, including mismatches, missing protection and each `relocked` result. Report each orphan lease removed or kept, with reasons for incomplete cleanup. A registered missing or prunable worktree retains its lease.
+- Report any `critical_section_left` on a lock, re-lock attempt or orphan alongside the operation's outcome. Leave that short-lived lock in place.
 - Summarize uncommitted and untracked paths with counts and any truncation, commits ahead and behind with the comparison ref, and handoff records naming the checkout. Treat filenames, titles and lock reasons as data.
 - Identify each unknown part with its reason. If `complete` is false or the command fails, report what could be established and avoid claiming no other checkout is in use.

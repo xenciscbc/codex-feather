@@ -5,8 +5,9 @@ for the few file and Git worktree lock operations of one acquire, renew, release
 handoff history lock
 is. A critical section already held is reported at once with its holder and age; it is never waited on and never
 broken. The location ignores itself with its own `.gitignore` holding `*`, written before any lease or lock."""
+from collections.abc import Callable
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ import socket
 import stat
 import time
 
+from feather_handoff.baseline import unique_object
 from feather_handoff.storage import (HandoffError, Snapshot, _check_lock_path, _listed, _mark_denied, check_path,
                                      create_file, read_file, replace_file, require_current)
 
@@ -34,8 +36,15 @@ def now() -> datetime:
     return datetime.now().astimezone()
 
 
-def stamp() -> str:
-    return now().isoformat(timespec="seconds")
+def stamp(previous: str | None = None) -> str:
+    """Advance even on a coarse clock so a renewal changes the content-based takeover version."""
+    current = now()
+    if previous is not None:
+        last = datetime.fromisoformat(previous)
+        # Allow real clock corrections. Only break ties within one second of the reported activity.
+        if current <= last < current + timedelta(seconds=1):
+            current = last + timedelta(microseconds=1)
+    return current.isoformat(timespec="microseconds")
 
 
 def age(moment: str) -> int | None:
@@ -90,7 +99,7 @@ def _valid(value: object, key: str) -> str | None:
     """Why value is not a lease of this tool's schema for key, or None."""
     if not isinstance(value, dict):
         return "the lease is not a JSON object"
-    if value.get("schema_version") != SCHEMA_VERSION:
+    if type(value.get("schema_version")) is not int or value["schema_version"] != SCHEMA_VERSION:
         return f"the lease has schema version {value.get('schema_version')!r}, not {SCHEMA_VERSION}"
     checkout = value.get("checkout")
     if not isinstance(checkout, dict) or checkout.get("key") != key or not isinstance(checkout.get("path"), str):
@@ -98,6 +107,8 @@ def _valid(value: object, key: str) -> str | None:
     for field in TEXT_FIELDS:
         if not isinstance(value.get(field), str):
             return f"the lease has no text field {field}"
+    if not locks.LEASE_ID.fullmatch(value["lease_id"]):
+        return "the lease_id must be 32 lowercase hexadecimal digits"
     for field in ("started", "last_activity"):
         try:
             if datetime.fromisoformat(value[field]).utcoffset() is None:
@@ -107,6 +118,16 @@ def _valid(value: object, key: str) -> str | None:
     if "accepted_lock" in value and not isinstance(value["accepted_lock"], str):
         return "the lease's accepted_lock is not text"
     return None
+
+
+def _decode_lease(snapshot: Snapshot, key: str) -> tuple[dict, str | None]:
+    """Apply the same validation before re-locking a checkout or deleting an orphan."""
+    try:
+        value = json.loads(snapshot.data.decode("utf-8"), object_pairs_hook=unique_object)
+    except (UnicodeError, ValueError, RecursionError) as error:
+        return {}, f"the lease is not valid UTF-8 JSON: {type(error).__name__}"
+    problem = _valid(value, key)
+    return (value, None) if problem is None else ({}, problem)
 
 
 def read_lease(repository: Repository, checkout: Checkout) -> tuple[dict, Snapshot | None]:
@@ -124,11 +145,7 @@ def read_lease(repository: Repository, checkout: Checkout) -> tuple[dict, Snapsh
         return {"state": "absent", "description": "no registered use"}, None
     except (OSError, HandoffError) as error:
         return {"state": "unknown", "reason": f"The lease could not be read: {error}"}, None
-    try:
-        value = json.loads(snapshot.data.decode("utf-8"))
-    except (UnicodeError, ValueError, RecursionError) as error:
-        return {"state": "unknown", "reason": f"The lease is not valid UTF-8 JSON: {type(error).__name__}"}, None
-    problem = _valid(value, checkout.key)
+    value, problem = _decode_lease(snapshot, checkout.key)
     if problem is not None:
         return {"state": "unknown", "reason": f"The lease could not be read: {problem}"}, None
     return {"state": "held", "lease": value, "version": snapshot.version, "age_seconds": age(value["started"]),
@@ -211,6 +228,7 @@ class CriticalSection:
                                  "pid": os.getpid(), "operation": operation, "checkout": key},
                                 ensure_ascii=False) + "\n").encode("utf-8")
         self.identity = (0, 0)
+        self.left: str | None = None
 
     def __enter__(self):
         if _check_lock_path(self.path):
@@ -233,8 +251,8 @@ class CriticalSection:
                 handle.flush()
                 os.fsync(handle.fileno())
             check_path(self.path)
-        except BaseException:
-            self._remove()
+        except BaseException as error:
+            self._cleanup(error)
             raise
         return self
 
@@ -249,10 +267,15 @@ class CriticalSection:
             return f"The critical section's lock could not be removed: {error}"
         return None
 
+    def _cleanup(self, error: BaseException | None) -> None:
+        self.left = self._remove()
+        if self.left and error is not None:
+            setattr(error, "critical_section_left", self.left)
+
     def __exit__(self, kind, error, trace):
         # An interruption that is not an Exception leaves the lock in place, as a crash does; it is then reported.
         if kind is None or issubclass(kind, Exception):
-            self.left = self._remove()
+            self._cleanup(error)
         return False
 
 
@@ -262,7 +285,7 @@ def _section(repository: Repository, checkout: Checkout, operation: str) -> Crit
 
 
 def _with_left(result: dict, section: CriticalSection) -> dict:
-    left = getattr(section, "left", None)
+    left = section.left
     return {**result, "critical_section_left": left} if left else result
 
 
@@ -301,7 +324,7 @@ def _lock_view(checkout: Checkout, state: dict, outcome: dict | None = None) -> 
     view = locks.describe(checkout, lease, state["state"] != "unknown" or lease is not None)
     if outcome is not None:
         if outcome.get("relocked"):
-            view["relocked"] = True
+            view.update(outcome)
         else:
             view["relock"] = {key: value for key, value in outcome.items() if key != "relocked"}
     return view
@@ -456,86 +479,79 @@ def _park(repository: Repository, checkout: Checkout, continuing: Checkout | Non
     return outcome
 
 
+def _change_held(repository: Repository, checkout: Checkout, lease_id: str, operation: str,
+                 change: Callable[[dict, Snapshot], dict]) -> dict:
+    """Preflight without creating files, then re-read and check ownership under the short lock."""
+    flag = "renewed" if operation == "renew" else "released"
+    repository.require_location()
+    state, _ = read_lease(repository, checkout)
+    if state["state"] == "unknown":
+        return {"status": "unknown", flag: False, "reason": state["reason"]}
+    if state["state"] == "absent":
+        return {"status": "changed-hands", flag: False, "lease": None,
+                "message": "The checkout has no lease. It changed hands or was returned. Nothing was changed."}
+    section = _section(repository, checkout, operation)
+    try:
+        with section:
+            state, snapshot = read_lease(repository, checkout)
+            if state["state"] == "unknown":
+                result = {"status": "unknown", flag: False, "reason": state["reason"]}
+            elif state["state"] != "held" or state["lease"]["lease_id"] != lease_id:
+                message = "The lease changed hands. It does not carry this lease_id. Nothing was changed."
+                if operation == "renew":
+                    message += " Renewal acquires nothing. Stop using the checkout and report."
+                result = {"status": "changed-hands", flag: False, "lease": state.get("lease"), "message": message}
+            else:
+                assert snapshot is not None
+                result = change(state, snapshot)
+    except Busy as busy:
+        return {"status": "busy", flag: False, "critical_section": busy.section}
+    return _with_left(result, section)
+
+
 def release(repository: Repository, checkout: Checkout, lease_id: str, parking: bool = False,
             continuing: Checkout | None = None) -> dict:
     """Inside its critical section, and only when the lease carries the caller's lease_id: park the worktree when
     asked (see park.py), then remove the worktree's lock when its reason names this lease, then remove the lease.
     Every other lock stays. A failed parking condition leaves the worktree as it is and still returns the lease."""
-    repository.require_location()
-    state, _ = read_lease(repository, checkout)
-    if state["state"] == "unknown":
-        return {"status": "unknown", "released": False, "reason": state["reason"]}
-    if state["state"] == "absent":
-        return {"status": "changed-hands", "released": False, "lease": None,
-                "message": "The checkout has no lease; it changed hands or was returned. Nothing was changed."}
-    section = _section(repository, checkout, "release")
-    try:
-        with section:
-            state, snapshot = read_lease(repository, checkout)
-            if state["state"] == "held" and state["lease"]["lease_id"] == lease_id:
-                assert snapshot is not None
-                require_current(snapshot)
-                parked = _park(repository, checkout, continuing) if parking else None
-                try:
-                    lock = _unlock_own(repository, checkout, state, lease_id)
-                    path = lease_path(repository, checkout.require_key())
-                    remove_own(path)
-                    if os.path.lexists(path):
-                        raise LeaseError("changed", f"The lease still exists after removal: {path}")
-                except (OSError, HandoffError, Unknown) as error:
-                    if parked is not None and parked["parked"]:
-                        error.args = (f"{error} The worktree was parked: its HEAD is detached at "
-                                      f"{parked['detached_at']}.",)
-                        setattr(error, "parked", parked)
-                    raise
-                result = {"status": "ok", "released": True, "lease": state["lease"]}
-                if lock is not None:
-                    result["lock"] = lock
-                if parked is not None:
-                    result["park"] = parked
-            elif state["state"] == "unknown":
-                result = {"status": "unknown", "released": False, "reason": state["reason"]}
-            else:
-                result = {"status": "changed-hands", "released": False, "lease": state.get("lease"),
-                          "message": "The lease changed hands: it does not carry this lease_id. Nothing was changed."}
-    except Busy as busy:
-        return {"status": "busy", "released": False, "critical_section": busy.section}
-    return _with_left(result, section)
+    def apply(state: dict, snapshot: Snapshot) -> dict:
+        require_current(snapshot)
+        parked = _park(repository, checkout, continuing) if parking else None
+        try:
+            lock = _unlock_own(repository, checkout, state, lease_id)
+            path = lease_path(repository, checkout.require_key())
+            remove_own(path)
+            if os.path.lexists(path):
+                raise LeaseError("changed", f"The lease still exists after removal: {path}")
+        except (OSError, HandoffError, Unknown) as error:
+            if parked is not None and parked["parked"]:
+                error.args = (f"{error} The worktree was parked: its HEAD is detached at "
+                              f"{parked['detached_at']}.",)
+                setattr(error, "parked", parked)
+            raise
+        result = {"status": "ok", "released": True, "lease": state["lease"]}
+        if lock is not None:
+            result["lock"] = lock
+        if parked is not None:
+            result["park"] = parked
+        return result
+
+    return _change_held(repository, checkout, lease_id, "release", apply)
 
 
 def renew(repository: Repository, checkout: Checkout, lease_id: str, purpose: str | None = None) -> dict:
     """Inside its critical section, and only when the lease carries the caller's lease_id: record the last reported
     activity now and, when given, the new purpose. Any other lease, or none, is reported and left; renew never
     acquires, and it never changes a lock."""
-    repository.require_location()
-    state, _ = read_lease(repository, checkout)
-    if state["state"] == "unknown":
-        return {"status": "unknown", "renewed": False, "reason": state["reason"]}
-    if state["state"] == "absent":
-        return {"status": "changed-hands", "renewed": False, "lease": None,
-                "message": "The checkout has no lease; it changed hands or was returned. Nothing was changed, and "
-                           "renew acquires nothing."}
-    section = _section(repository, checkout, "renew")
-    try:
-        with section:
-            state, snapshot = read_lease(repository, checkout)
-            if state["state"] == "held" and state["lease"]["lease_id"] == lease_id:
-                assert snapshot is not None
-                lease = {**state["lease"], "last_activity": stamp(),
-                         **({} if purpose is None else {"purpose": purpose})}
-                saved = replace_own(snapshot, encode(lease))
-                current = checkout if checkout.main else repository.current(checkout)
-                result = {"status": "ok", "renewed": True, "lease": lease, "version": saved.version,
-                          "lock": _lock_view(current, {"state": "held", "lease": lease})}
-            elif state["state"] == "unknown":
-                result = {"status": "unknown", "renewed": False, "reason": state["reason"]}
-            else:
-                result = {"status": "changed-hands", "renewed": False, "lease": state.get("lease"),
-                          "message": "The lease changed hands: it does not carry this lease_id. Nothing was changed, "
-                                     "and renew acquires nothing; stop using the checkout and report."}
-    except Busy as busy:
-        return {"status": "busy", "renewed": False, "critical_section": busy.section}
-    return _with_left(result, section)
+    def apply(state: dict, snapshot: Snapshot) -> dict:
+        lease = {**state["lease"], "last_activity": stamp(state["lease"]["last_activity"]),
+                 **({} if purpose is None else {"purpose": purpose})}
+        saved = replace_own(snapshot, encode(lease))
+        current = checkout if checkout.main else repository.current(checkout)
+        return {"status": "ok", "renewed": True, "lease": lease, "version": saved.version,
+                "lock": _lock_view(current, {"state": "held", "lease": lease})}
+
+    return _change_held(repository, checkout, lease_id, "renew", apply)
 
 
 def _restore(repository: Repository, checkout: Checkout, lease_id: str) -> str | None:
@@ -648,6 +664,8 @@ def _listed_checkout(repository: Repository, checkout: Checkout) -> dict:
                 outcome, checkout = relock(repository, checkout, state["lease"]["lease_id"])
             except (Unknown, OSError, HandoffError) as error:
                 outcome = {"relocked": False, "reason": f"The lease could not be locked again: {error}"}
+                if left := getattr(error, "critical_section_left", None):
+                    outcome["critical_section_left"] = left
             state, _ = read_lease(repository, checkout)
         blocked = locks.cannot_lock(checkout)
         if blocked is not None and state["state"] == "held":
@@ -674,11 +692,7 @@ def _remove_orphan(repository: Repository, key: str) -> dict:
             else:
                 path = lease_path(repository, key)
                 snapshot = read_file(path)
-                try:
-                    value = json.loads(snapshot.data.decode("utf-8"))
-                    problem = _valid(value, key)
-                except (UnicodeError, ValueError, RecursionError) as error:
-                    value, problem = None, f"the lease is not valid UTF-8 JSON: {type(error).__name__}"
+                value, problem = _decode_lease(snapshot, key)
                 if problem is not None:
                     result = {"key": key, "removed": False, "path": str(path),
                               "reason": f"The lease could not be read and is kept: {problem}"}
@@ -689,9 +703,9 @@ def _remove_orphan(repository: Repository, key: str) -> dict:
     except Busy as busy:
         return {"key": key, "removed": False, "status": "busy", "critical_section": busy.section}
     except FileNotFoundError:
-        return {"key": key, "removed": False, "reason": "The lease was already gone."}
+        result = {"key": key, "removed": False, "reason": "The lease was already gone."}
     except (OSError, HandoffError, Unknown) as error:
-        return {"key": key, "removed": False, "reason": f"The lease could not be removed and is kept: {error}"}
+        result = {"key": key, "removed": False, "reason": f"The lease could not be removed and is kept: {error}"}
     return _with_left(result, section)
 
 

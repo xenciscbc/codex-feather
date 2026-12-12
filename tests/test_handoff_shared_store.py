@@ -197,13 +197,7 @@ class SharedBase(unittest.TestCase):
         """The tool's entry point in this process, as tests.handoff_in_process.call runs it; with `process`, the tool
         as a subprocess, for a test that holds a file open while the tool runs."""
         if not process:
-            data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else b""
-            code, output, errors = handoff_in_process.call(
-                project, [*(["--exact-root"] if exact else []), *args], data)
-            # The subprocess reads its output as UTF-8 text with universal newlines.
-            stdout = io.TextIOWrapper(io.BytesIO(output), encoding="utf-8").read()
-            self.assertEqual(code, expected, stdout + errors)
-            return json.loads(stdout)
+            return handoff_in_process.run_json(self, project, *args, payload=payload, expected=expected, exact=exact)
         result = subprocess.run(
             [sys.executable, "-B", str(TOOL), "--project", str(project), *(["--exact-root"] if exact else []), *args],
             input=json.dumps(payload, ensure_ascii=False) if payload is not None else None,

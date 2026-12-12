@@ -137,7 +137,7 @@ def park(repository: Repository, checkout: Checkout, continuing: Checkout | None
         if found[0] is None and continuing is not None:
             other = _continuing_target(repository, guard, checkout, continuing, branch, head)
             found = other if other[0] is not None else (None, other[1], f"{found[2]} {other[2]}")
-    except OSError as error:
+    except (OSError, subprocess.TimeoutExpired) as error:
         return {**skipped("state-unknown", f"The containment could not be established: {error}"), "branch": branch}
     if found[0] is None:
         return {**skipped(found[1], found[2]), "branch": branch}

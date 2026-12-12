@@ -23,6 +23,7 @@
   },
   "adaptations": {
     "runtime": "Keep the lease schema, Git lock reasons and CLI options. Default --runtime to codex for acquire and take-over. Import the adjacent handoff package. Preserve Claude session lock interoperability without instructing Codex to attest those locks. Narrow optional checkout keys, HEAD, held snapshots, store results and error details for mypy. Unknown checkout identities cannot be used for writes, and parking skips an unknown HEAD.",
+    "review": "Use microsecond ISO timestamps to distinguish renewals in a single clock tick. Verify ownership under the short lock for renew and release. Reject blank paths, malformed lease IDs, non-integer schema versions and duplicate JSON keys. Keep malformed records during listing. Report remaining critical-section locks on failure and skip parking on containment timeout while returning the lease.",
     "skills": "Both skills require explicit invocation through agents/openai.yaml. Resolve the launcher within the plugin. No automatic setup, delegation hook, merge-upstream or standalone installer changes. Listing retains relocking and orphan cleanup.",
     "tests": "Import five behavioral suites using local unittest discovery, assert Codex runtime and CLI success, and validate both plugin entries and invocation policies. Omit test_leases_rules.py, which pins Claude wording and setup configuration. Exercise cross-runtime takeover and stale release with the public CLI, retaining the cc-feather lock reason.",
     "license": "Upstream LICENSE is included as docs/cc-feather-LICENSE.txt.",

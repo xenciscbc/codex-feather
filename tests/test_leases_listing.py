@@ -14,7 +14,6 @@ A failed enumeration of the other checkouts (`other_stores_issues`) and an uncer
 real repository the lease tool lists, since the lease tool itself refuses a root it cannot establish: those cases
 feed such a handoff `list` result to the pure judging function `leftover.judge_records` (JudgeRecordsTest)."""
 from datetime import datetime, timedelta, timezone
-import io
 import json
 import os
 from pathlib import Path
@@ -22,13 +21,14 @@ import re
 import shutil
 import sys
 import unittest
+from unittest import mock
 
 from test_handoff_shared_store import FIELDS, MARKER, ROOT, remove_base
 import handoff_in_process
 from test_leases_tool import MAIN_KEY, LeaseBase
 
 sys.path.insert(0, str(ROOT / "skills/leases/scripts"))
-from feather_leases import leftover  # noqa: E402
+from feather_leases import leftover, records  # noqa: E402
 from feather_leases.checkouts import Checkout  # noqa: E402
 
 WINDOWS = os.name == "nt"
@@ -36,12 +36,7 @@ WINDOWS = os.name == "nt"
 
 class ListingBase(LeaseBase):
     def handoff(self, project: Path, *args, payload=None, exact=False) -> dict:
-        data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else b""
-        code, output, errors = handoff_in_process.call(project, [*(["--exact-root"] if exact else []), *args], data)
-        # The subprocess read its output as UTF-8 text with universal newlines.
-        stdout = io.TextIOWrapper(io.BytesIO(output), encoding="utf-8").read()
-        self.assertEqual(code, 0, stdout + errors)
-        return json.loads(stdout)
+        return handoff_in_process.run_json(self, project, *args, payload=payload, exact=exact)
 
     def record(self, project: Path, work: str, environment: str) -> dict:
         created = self.handoff(project, "create", "--work", work,
@@ -236,6 +231,44 @@ class HandoffRecordsTest(ListingBase):
 
 
 class OrphanTest(ListingBase):
+    def test_listing_reports_leftover_locks_for_both_relocking_and_failed_orphan_cleanup(self):
+        self.acquire(self.main, self.wt1)
+        self.acquire(self.main, self.wt2)
+        self.git(self.main, "worktree", "unlock", str(self.wt1))
+        self.remove_worktree(self.wt2)
+        with mock.patch.object(records, "remove_own", side_effect=OSError("removal failed")):
+            listed = self.listing(self.main)
+        lock = self.entry(listed, self.wt1)["lock"]
+        self.assertTrue(lock["relocked"])
+        self.assertIn("removal failed", lock["critical_section_left"])
+        [kept] = listed["orphans"]["leases"]
+        self.assertFalse(kept["removed"])
+        self.assertIn("removal failed", kept["critical_section_left"])
+        self.assertTrue((self.leases / "wt2.json").exists())
+
+    def test_malformed_leases_are_neither_relocked_nor_removed(self):
+        held = self.acquire(self.main, self.wt1)["lease"]
+        orphan = self.acquire(self.main, self.wt2)["lease"]
+        self.git(self.main, "worktree", "unlock", str(self.wt1))
+        self.remove_worktree(self.wt2)
+        for corruption in ({"lease_id": "broken"}, {"schema_version": True}, "duplicate key"):
+            with self.subTest(corruption=corruption):
+                contents = {}
+                for item in (held, orphan):
+                    path = self.leases / f"{item['checkout']['key']}.json"
+                    data = ('{"lease_id":"broken",' + json.dumps(item)[1:] if corruption == "duplicate key"
+                            else json.dumps({**item, **corruption}))
+                    contents[path] = data
+                    path.write_text(data, encoding="utf-8")
+                listed = self.listing(self.main)
+                self.assertFalse(listed["complete"])
+                self.unknown(listed, self.wt1, "lease")
+                self.assertEqual(self.entry(listed, self.wt1)["lock"]["state"], "unlocked")
+                [kept] = listed["orphans"]["leases"]
+                self.assertFalse(kept["removed"])
+                for path, data in contents.items():
+                    self.assertEqual(path.read_text(encoding="utf-8"), data)
+
     def test_listing_removes_a_lease_whose_checkout_git_no_longer_registers_and_reports_it(self):
         acquired = self.acquire(self.main, self.wt2)
         kept = self.acquire(self.main, self.wt1)

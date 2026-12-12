@@ -15,7 +15,6 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "skills/handoff/scripts"
-TOOL = SCRIPTS / "handoff.py"
 sys.path.insert(0, str(SCRIPTS))
 
 from feather_handoff import cli, storage  # noqa: E402
@@ -120,12 +119,7 @@ class LinkBase(unittest.TestCase):
         self.addCleanup(storage.reset_roots)
 
     def run_tool(self, project, *args, payload=None, expected=0, exact=False):
-        data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else b""
-        code, output, errors = handoff_in_process.call(project, [*(["--exact-root"] if exact else []), *args], data)
-        # The subprocess read its output as UTF-8 text with universal newlines.
-        stdout = io.TextIOWrapper(io.BytesIO(output), encoding="utf-8").read()
-        self.assertEqual(code, expected, stdout + errors)
-        return json.loads(stdout)
+        return handoff_in_process.run_json(self, project, *args, payload=payload, expected=expected, exact=exact)
 
     def git_init(self, path: Path) -> None:
         subprocess.run(["git", "init", "--quiet", str(path)], check=True, capture_output=True, timeout=30)

@@ -19,9 +19,11 @@ from pathlib import Path
 import subprocess
 import time
 import unittest
+from unittest import mock
 
 from test_leases_locks import AGENT, SESSION, CriticalSectionLock, LockBase
 from test_leases_tool import HOLD, MAIN_KEY, TIMEOUT, stop
+from feather_leases import records
 
 
 class TakeOverBase(LockBase):
@@ -61,6 +63,19 @@ class TakeOverBase(LockBase):
 
 
 class RenewTest(TakeOverBase):
+    def test_each_renewal_invalidates_older_takeover_versions_even_in_one_clock_tick(self):
+        with mock.patch.object(records, "now", return_value=datetime.now().astimezone().replace(microsecond=0)):
+            acquired = self.acquire(self.main, self.wt1)
+            lease_id = acquired["lease"]["lease_id"]
+            first = self.renew(self.wt1, lease_id)
+            second = self.renew(self.wt1, lease_id)
+        for previous in (acquired, first):
+            refused = self.take_over(self.wt1, previous["version"])
+            self.assertEqual((refused["status"], refused["taken_over"]), ("changed", False))
+            self.assertEqual(refused["version"], second["version"])
+        self.assertEqual(self.held(self.wt1)["lease"], second["lease"])
+        self.assertEqual(self.locked(self.wt1), self.own(lease_id))
+
     def test_renew_with_the_holders_lease_id_updates_the_last_reported_activity(self):
         acquired = self.acquire(self.main, self.wt1, purpose="ticket 01")
         old = self.age_lease(self.wt1, timedelta(hours=2))

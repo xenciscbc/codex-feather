@@ -12,7 +12,8 @@ from feather_handoff.storage import run_git
 
 from .checkouts import Checkout, Repository
 
-OWN = re.compile(r"cc-feather lease ([0-9a-f]{32})")
+LEASE_ID = re.compile(r"[0-9a-f]{32}")
+OWN = re.compile(rf"cc-feather lease ({LEASE_ID.pattern})")
 SESSION = re.compile(r"claude session .+ \(pid [0-9]+\)")
 PID = re.compile(r"\(pid ([0-9]+)\)\s*$")
 

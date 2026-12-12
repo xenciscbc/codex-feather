@@ -135,6 +135,11 @@ class LeaseBase(SharedBase):
 
 
 class AcquireTest(LeaseBase):
+    def test_explicit_blank_checkout_never_defaults_to_project(self):
+        result = self.lease(self.wt1, "acquire", "--checkout", "", "--session", "s", "--purpose", "p", expected=2)
+        self.assertEqual(result["code"], "input")
+        self.assertFalse(self.leases.exists())
+
     def test_acquire_on_a_free_checkout_records_the_lease(self):
         before = datetime.now().astimezone()
         acquired = self.acquire(self.wt1, self.wt1, session="alpha", purpose="implement ticket 01")
@@ -246,6 +251,16 @@ class ReleaseTest(LeaseBase):
 
 
 class CriticalSectionTest(LeaseBase):
+    def test_failed_renewal_reports_both_the_write_failure_and_the_lock_left_behind(self):
+        acquired = self.acquire(self.main, self.wt1)
+        with mock.patch.object(cli.records, "replace_own", side_effect=OSError("renew failed")), \
+                mock.patch.object(cli.records, "remove_own", side_effect=OSError("cleanup failed")):
+            failed = self.lease(self.wt1, "renew", "--lease-id", acquired["lease"]["lease_id"], expected=2)
+        self.assertEqual((failed["code"], failed["message"]), ("io", "renew failed"))
+        self.assertIn("cleanup failed", failed["critical_section_left"])
+        self.assertTrue((self.leases / "wt1.lock").exists())
+        self.assertEqual(json.loads((self.leases / "wt1.json").read_bytes()), acquired["lease"])
+
     def write_lock(self, key: str, age: timedelta) -> bytes:
         self.leases.mkdir(parents=True, exist_ok=True)
         (self.leases / ".gitignore").write_text("*\n", encoding="utf-8")

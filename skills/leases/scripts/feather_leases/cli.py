@@ -62,15 +62,20 @@ def main() -> int:
     release.add_argument("--continue-in", metavar="DIR",
                          help="With --park: the checkout the work continues in, whose branch may contain this one's")
     args = repository = None
+    failure: Exception | None = None
     try:
         args = parser.parse_args()
         if not hasattr(args, "project"):
             parser.error("the following arguments are required: --project")
+        for name in ("project", "checkout", "continue_in"):
+            path = getattr(args, name, None)
+            if path is not None and not path.strip():
+                raise HandoffError("input", f"--{name.replace('_', '-')} must not be empty")
         repository = Repository(args.project, getattr(args, "exact_root", False))
         if args.command == "list":
             result = records.listing(repository)
         else:
-            checkout = repository.find(args.checkout or str(repository.project))
+            checkout = repository.find(str(repository.project) if args.checkout is None else args.checkout)
             if args.command == "acquire":
                 if not args.session.strip() or not args.purpose.strip():
                     raise HandoffError("input", "--session and --purpose must not be empty")
@@ -99,6 +104,7 @@ def main() -> int:
                 if args.park and "park" not in result:
                     result["park"] = dict(NOT_PARKED)
     except Unknown as unknown:
+        failure = unknown
         result = {"status": "unknown", "reason": str(unknown)}
         command = getattr(args, "command", None)
         if command == "list":
@@ -108,6 +114,7 @@ def main() -> int:
             if getattr(args, "park", False):
                 result["park"] = getattr(unknown, "parked", None) or dict(NOT_PARKED)
     except (OSError, UnicodeError, ValueError) as error:
+        failure = error
         code = "location-unwritable" if creation_denied(error) else getattr(error, "code", "io")
         result = {"status": "error", "code": code, "message": str(error)}
         parked = getattr(error, "parked", None)
@@ -117,7 +124,10 @@ def main() -> int:
             result["message"] = (f"The lease location {repository.directory} is not writable: {error}. Nothing was "
                                  "written, here or elsewhere.")
     except Exception as error:
+        failure = error
         result = {"status": "error", "code": "internal", "message": f"{type(error).__name__}: {error}"}
+    if left := getattr(failure, "critical_section_left", None):
+        result["critical_section_left"] = left
     if repository is not None and hasattr(repository, "directory"):
         result.update(location=str(repository.directory), main_worktree=str(repository.main),
                       project=str(repository.project))

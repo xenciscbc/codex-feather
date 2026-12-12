@@ -1,14 +1,9 @@
 """Archived bodies with legacy-looking headings stay archivable, queryable and mutable."""
-import io
-import json
 from pathlib import Path
 import tempfile
 import unittest
 
 import handoff_in_process
-
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 class HandoffHistoryBoundaryTest(unittest.TestCase):
@@ -18,12 +13,8 @@ class HandoffHistoryBoundaryTest(unittest.TestCase):
         self.project = Path(self.temporary.name)
 
     def call(self, *args, payload=None, expected=0):
-        data = json.dumps(payload).encode("utf-8") if payload is not None else b""
-        code, output, errors = handoff_in_process.call(self.project, ["--exact-root", *args], data)
-        # The subprocess read its output as UTF-8 text with universal newlines.
-        stdout = io.TextIOWrapper(io.BytesIO(output), encoding="utf-8").read()
-        self.assertEqual(code, expected, stdout + errors)
-        return json.loads(stdout)
+        return handoff_in_process.run_json(self, self.project, *args, payload=payload, expected=expected, exact=True,
+                                           ensure_ascii=True)
 
     def complete(self, name, details):
         return self.call("create", "--work", name, payload={
