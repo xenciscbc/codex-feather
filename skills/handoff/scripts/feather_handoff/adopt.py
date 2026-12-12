@@ -304,8 +304,8 @@ class _Run:
     def history(self, request: dict) -> dict:
         """Add the selected source entries the target lacks, then remove exactly those from the source history."""
         source_path, target_path = self.directory / "history.md", self.store.history
-        section = {"source_path": str(source_path), "target_path": str(target_path), "added": [], "skipped": [],
-                   "conflicts": []}
+        section: dict = {"source_path": str(source_path), "target_path": str(target_path), "added": [],
+                         "skipped": [], "conflicts": []}
         try:
             original = read_file(source_path)
             if original.version != request["version"]:

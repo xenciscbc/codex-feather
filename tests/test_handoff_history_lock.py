@@ -8,8 +8,9 @@ when it is stale and unchanged since the user saw it.
 
 The fixture and its isolated Git environment are those of tests/test_handoff_shared_store.py: a base made with
 mkdtemp under FEATHER_LINK_TEST_DIR when set, synthetic data only, removed on cleanup. Pre-created locks are synthetic
-JSON lines written by the tests. The tool runs as a subprocess with --project; the in-process cases drive the CLI
-entry point while patching internals, as the existing in-process tests do, never the lock helpers directly. The case
+JSON lines written by the tests. The tool runs in the test process through its CLI entry point with --project, except in
+test_a_lock_pending_deletion_is_held, which holds the lock file open and starts it as a subprocess; the other
+in-process cases drive the CLI entry point while patching internals, as the existing in-process tests do, never the lock helpers directly. The case
 of a lock file pending deletion is built on Windows with SetFileInformationByHandle and skipped elsewhere, because a
 POSIX unlink removes the name at once and leaves no file pending deletion."""
 from datetime import datetime, timedelta, timezone
@@ -409,7 +410,7 @@ class UnwritableLockTest(LockFixture, SharedBase):
                 if invoke:
                     _, result = self.invoke(self.wt1, *arguments, payload=payload)
                 else:
-                    result = self.run_tool(self.wt1, *arguments, payload=payload, expected=2)
+                    result = self.run_tool(self.wt1, *arguments, payload=payload, expected=2, process=True)
                 self.assertEqual((result["status"], result["code"]), ("error", "history-locked"), result)
                 self.assertEqual((result["lock"]["readable"], result["lock"]["version"]), (False, None), result)
                 self.assertNotIn("store", result)

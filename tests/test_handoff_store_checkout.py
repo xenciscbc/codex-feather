@@ -38,6 +38,7 @@ from feather_handoff.archiving import archive_work  # noqa: E402
 from feather_handoff.history_mutations import clear_history, seal_history  # noqa: E402
 from feather_handoff.writing import create_work, update_work  # noqa: E402
 import handoff_support as feather_support  # noqa: E402
+import handoff_in_process  # noqa: E402
 
 FIELDS = {"goal": "g", "progress": "p", "next": "n", "updated": "2026-11-05T10:00:00+08:00"}
 COMMIT_ENV = {"GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
@@ -128,12 +129,12 @@ class StoreBase(unittest.TestCase):
         return tuple(map(int, match.groups()))
 
     def run_tool(self, project: Path, *args, payload=None, expected=0, exact=False) -> dict:
-        result = subprocess.run(
-            [sys.executable, "-B", str(TOOL), "--project", str(project), *(["--exact-root"] if exact else []), *args],
-            input=json.dumps(payload, ensure_ascii=False) if payload is not None else None,
-            capture_output=True, text=True, encoding="utf-8", timeout=60)
-        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
-        return json.loads(result.stdout)
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else b""
+        code, output, errors = handoff_in_process.call(project, [*(["--exact-root"] if exact else []), *args], data)
+        # The subprocess read its output as UTF-8 text with universal newlines.
+        stdout = io.TextIOWrapper(io.BytesIO(output), encoding="utf-8").read()
+        self.assertEqual(code, expected, stdout + errors)
+        return json.loads(stdout)
 
     def invoke(self, project: Path, *args, payload=None) -> tuple[int, dict]:
         """The CLI entry point in this process, starting like a fresh tool process with no registered root."""

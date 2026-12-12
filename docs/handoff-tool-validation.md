@@ -1,5 +1,29 @@
 # 交接檔案工具驗收
 
+## 2026-12-12 同步交接測試與 worktree 技能
+
+GitHub `main` 與本機 cc-feather 的 HEAD 均為 `e55eb0c900bdf60401f847e52a812a3ddad46e66`。這個提交在 v0.52.0 之後，包含第五批測試加速。以 Git blob 核對[交接清單](cc-feather-handoff-manifest.json)的 49 個來源和 [worktree 清單](cc-feather-worktrees-manifest.json)的 16 個來源，包含[上游授權](cc-feather-LICENSE.txt)。
+
+相對上次的 `fbde1ae`，上游 handoff 執行程式、技能與參考文件未變。同步九份交接測試的差異，讓共用 fixture、歷史邊界、連結、checkout 和整理合併案例直接呼叫 CLI 入口。Windows 待刪除的鎖與被其他程序開啟的工作檔仍由實際子程序驗證。Codex 另補上交接歷史鎖所需的路徑型別、選用欄位與錯誤處理，保留既有資料格式與相容性調整。
+
+[Worktree 與租約](worktrees.md) 隨 plugin 提供，兩者皆限明確呼叫。保留共同租約目錄、Git 鎖原因、列舉時補鎖與孤立租約清理。取得和接管預設記錄 `codex`，不認領 Claude 的 session 鎖。沒有移植自動取得租約的 setup 規則或 `merge-upstream` 工作流程。
+
+Windows、Python 3.11.9、Git 2.43.0.windows.1。最初的 handoff 測試遇到 Git `missing config value GIT_CONFIG_VALUE_0`，與前次 Windows 還原空環境值的問題相同。下列 handoff、leases 和 plugin setup 結果沿用前次的程序隔離方式，僅移除測試程序繼承的 `GIT_CONFIG_COUNT`、`GIT_CONFIG_KEY_n` 和 `GIT_CONFIG_VALUE_n`，未修改 Git 設定檔。測試使用臨時儲存庫和隔離設定目錄。
+
+| unittest discovery 範圍 | 通過 | 略過 | 失敗或錯誤 |
+| --- | ---: | ---: | ---: |
+| `test_handoff*.py` | 408 | 9 | 0 |
+| `test_leases*.py` | 123 | 0 | 0 |
+| `test_plugin_setup.py` | 28 | 0 | 0 |
+| `test_speedup_record.py` | 39 | 0 | 0 |
+| `test_snapshot_deployment.py` | 2 | 0 | 0 |
+
+共 600 項通過。略過的 9 項為 6 項 POSIX 專用案例、1 項本機未產生的 8.3 短檔名與 2 項缺少符號連結權限的案例。
+
+另用兩邊的公開 CLI 操作同一組臨時 worktree。Codex 讀取 cc-feather 建立的交接，核對版本和 checkout 對應，補回遺失的 Git 鎖，拒絕第二次取得，再依原版本接管。cc-feather 能辨識新鎖與新持有者，使用舊 ID 歸還得到 `changed-hands`。新持有者歸還後，原有檔案變更仍在。嚴格唯讀情境另用 Git 查詢，核對臨時專案的 35 個檔案內容均未改動。
+
+獨立 analyst 以該次操作的 JSON 進行情境試用，確認 `held` 時停止、唯讀要求下跳過租約工具。依回饋補明單次取得會保留租約。這次試用沒有在已安裝的 plugin 啟動新 session。兩個技能的 `quick_validate`、明確呼叫設定、相對連結、`git diff --check` 及 handoff 與 leases 共 22 個 Python 檔案的 `mypy --check-untyped-defs` 都通過。
+
 ## 2026-11-26：cc-feather v0.48.0 同步與測試技能
 
 來源固定為遠端 main 的 `fbde1ae3871980f578952680f3201be6b43fa1e4`（0.48.0），前次基準為 `005ec3c3979c34d7cb9220930dc77d186e6715dc`（0.42.1）。使用隔離副本抓取並核對遠端 HEAD；原本 sibling cc-feather checkout 保持不變。[Handoff 清單](cc-feather-handoff-manifest.json) 記錄 49 個來源檔，[測試技能清單](cc-feather-testing-manifest.json) 記錄 12 個來源檔，雜湊皆由固定 commit 的 Git blob 計算。

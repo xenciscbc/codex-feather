@@ -16,6 +16,6 @@
 
 增量分析比較測試檔及其 shared fixtures／runner 設定的內容雜湊，runner／plugin 版本由指定檔案唯讀取得。每次仍檢查完整範圍的執行設定；只有使用者決定才能把建議標成 picked 或 declined。每次寫入核對讀取版本；若已變動，重讀整合後再試。此紀錄工具沒有跨程序鎖，不能保證同時寫入不遺失更新，應由主 Agent 協調單一寫入者。
 
-量測只比較命令、測試選取、並行度、覆寫設定、限制及排除項相同且成功的執行。被終止或資源限制中斷的執行是未完成，不算加速成果。Codex 版使用[資源判斷指引](../skills/test-speedup/references/resource-safety.md)，未攜入 Claude 專用 Runner、Checkout lease、Claims 或驗收關卡；沒有可驗證的資源限制時保留靜態報告，另處理需要量測的部分。
+量測只比較命令、測試選取、並行度、覆寫設定、限制及排除項相同且成功的執行。被終止或資源限制中斷的執行是未完成，不算加速成果。Codex 版使用[資源判斷指引](../skills/test-speedup/references/resource-safety.md)，測試技能未整合 Claude 專用 Runner、自動租約管理、Claims 或驗收關卡；沒有可驗證的資源限制時保留靜態報告，另處理需要量測的部分。
 
 `related-tests` 暫未納入：上游此技能是切換 Related-test acceptance 的設定入口，依賴 Claude 的設定儲存、delegation、Test suite catalogue 與 landing/release 驗收流程。直接複製會留下無效入口；需另行設計 Codex 的設定與驗收契約。本次新技能仍會查找既有相關測試，並遵守目標專案原有的必跑測試規則。

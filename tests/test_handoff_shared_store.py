@@ -13,8 +13,11 @@ temporary directory, with an isolated Git environment (GIT_CONFIG_NOSYSTEM, an e
 XDG_CONFIG_HOME inside the base, inherited GIT_* removed) and synthetic data only. The base holds main/ with one
 commit, linked worktrees wt1 and wt2 added from it and an empty outside/ sentinel, and is removed on cleanup; main, wt1
 and wt2 are copied from a template that each test module builds once, on first use, in a directory of its own beside
-the bases, with the four files that hold absolute worktree paths rewritten to the copy's paths. The tool runs as a subprocess with --project; in-process cases drive the CLI entry point or a mutation's public operation,
-never the resolver or path helpers."""
+the bases, with the four files that hold absolute worktree paths rewritten to the copy's paths. The tool runs in the test process
+through its CLI entry point with --project, as tests/handoff_in_process.py calls it; one test each in
+test_handoff_history_lock and test_handoff_unwritable_store, which hold a file open while the tool runs, start it as a
+subprocess. Other in-process cases drive the CLI entry point or a mutation's public operation, never the resolver or
+path helpers."""
 import contextlib
 import errno
 import hashlib
@@ -42,6 +45,7 @@ sys.path.insert(0, str(SCRIPTS))
 from feather_handoff import cli, storage  # noqa: E402
 from feather_handoff.writing import create_work  # noqa: E402
 import handoff_support as feather_support  # noqa: E402
+import handoff_in_process  # noqa: E402
 
 FIELDS = {"goal": "g", "progress": "p", "next": "n", "updated": "2026-11-05T10:00:00+08:00"}
 COMMIT_ENV = {"GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
@@ -189,7 +193,17 @@ class SharedBase(unittest.TestCase):
         self.git(path, "add", "--all")
         self.git(path, "-c", "commit.gpgSign=false", "commit", "--quiet", "--no-verify", "-m", message)
 
-    def run_tool(self, project: Path, *args, payload=None, expected=0, exact=False) -> dict:
+    def run_tool(self, project: Path, *args, payload=None, expected=0, exact=False, process=False) -> dict:
+        """The tool's entry point in this process, as tests.handoff_in_process.call runs it; with `process`, the tool
+        as a subprocess, for a test that holds a file open while the tool runs."""
+        if not process:
+            data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else b""
+            code, output, errors = handoff_in_process.call(
+                project, [*(["--exact-root"] if exact else []), *args], data)
+            # The subprocess reads its output as UTF-8 text with universal newlines.
+            stdout = io.TextIOWrapper(io.BytesIO(output), encoding="utf-8").read()
+            self.assertEqual(code, expected, stdout + errors)
+            return json.loads(stdout)
         result = subprocess.run(
             [sys.executable, "-B", str(TOOL), "--project", str(project), *(["--exact-root"] if exact else []), *args],
             input=json.dumps(payload, ensure_ascii=False) if payload is not None else None,

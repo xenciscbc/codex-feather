@@ -108,8 +108,8 @@ def _entry(listed: str, main: bool, current: Path) -> dict | None:
     path check then refuses a link anywhere above it. From there `.feather/handoffs/`, each work file, history.md and
     archive/ pass the link, reparse-point and hard-link checks, and a refused path is reported as an issue rather than
     followed. A checkout that no longer exists is reported with code missing."""
-    entry = {"checkout": listed, "main_worktree": main, "complete": False, "works": [], "history": None,
-             "archive": None, "issues": []}
+    entry: dict = {"checkout": listed, "main_worktree": main, "complete": False, "works": [], "history": None,
+                   "archive": None, "issues": []}
     try:
         if _same(listed, current):
             return None

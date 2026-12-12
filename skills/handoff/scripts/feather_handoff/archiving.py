@@ -36,7 +36,7 @@ def work_body(snapshot: Snapshot, title: str) -> bytes:
     return snapshot.data[line_end + 1:]
 
 
-def _matching(document: HistoryDocument, title: str, completed: str) -> list[HistoryEntry]:
+def _matching(document: HistoryDocument, title: str, completed: str | None) -> list[HistoryEntry]:
     return [entry for entry in document.entries
             if entry.title == title and entry.completed == completed]
 

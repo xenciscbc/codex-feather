@@ -14,8 +14,8 @@ with mkdtemp under FEATHER_LINK_TEST_DIR when it is set, otherwise the system te
 only, removed on cleanup; GIT_CONFIG_NOSYSTEM, an empty GIT_CONFIG_GLOBAL, HOME and XDG_CONFIG_HOME inside the base and
 inherited GIT_* removed. The base holds main/ with one commit, linked worktrees wt1 and wt2 added from it, an empty
 outside/ sentinel, and 0.30.0-style records, history and one sealed archive written directly into
-wt1/.feather/handoffs/ and, with different names, into wt2/.feather/handoffs/. The tool runs as a subprocess with
---project; the in-process cases drive the CLI entry point while wrapping a storage primitive or a Git start, never
+wt1/.feather/handoffs/ and, with different names, into wt2/.feather/handoffs/. The tool runs in the test process
+through its CLI entry point with --project; the other in-process cases drive the CLI entry point while wrapping a storage primitive or a Git start, never
 calling the resolver, lock or path helpers directly. A case whose link, short name or denial cannot be made is skipped
 with the reason."""
 import hashlib

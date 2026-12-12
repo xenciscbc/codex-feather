@@ -12,6 +12,7 @@ import stat
 import subprocess
 import secrets
 import sys
+from typing import Protocol
 
 
 class HandoffError(ValueError):
@@ -630,7 +631,7 @@ def _mark_denied(error: OSError) -> None:
     else:
         denied = error.errno in _DENIED_ERRNO
     if denied:
-        error.handoff_creation_denied = True
+        setattr(error, "handoff_creation_denied", True)
 
 
 def creation_denied(error: BaseException) -> bool:
@@ -946,7 +947,13 @@ class HistoryLock:
         return None
 
 
-def acquire_history_lock(store: Store) -> HistoryLock:
+class _HistoryLocation(Protocol):
+    """Both a working store and an adoption source supply these lock paths."""
+    directory: Path
+    history_lock: Path
+
+
+def acquire_history_lock(store: _HistoryLocation) -> HistoryLock:
     """Create the history lock exclusively and write and flush its holder before returning, so before the history
     read it guards.
 

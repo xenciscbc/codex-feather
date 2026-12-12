@@ -75,3 +75,15 @@ _Avoid_: 把存放交接的位置等同於目前工作來源所在的 checkout�
 **工作 checkout（Working checkout）**：
 目前 session 操作來源的 checkout，交接的環境與來源基準描述此處；交接儲存區可位於另一份 checkout。
 _Avoid_: 因為讀到另一個 checkout 的交接便切換工作位置。
+
+**Checkout 租約（Checkout lease）**：
+一個 session 登記使用某個 checkout 的協作紀錄，包含持有者、用途、開始時間及最後回報活動的時間。租約的歸還與交接工作的完成彼此獨立。
+_Avoid_: 把租約等同於 Git worktree 鎖、寫入授權或持有者仍在線的證明。
+
+**孤立租約（Orphan lease）**：
+對應的 checkout 已不在 Git 登記清單中的租約。
+_Avoid_: 將長時間無活動、目錄遺失或仍登記為可清理的 checkout 視為租約已孤立。
+
+**停放（Parking）**：
+歸還租約時，將乾淨且分支已整合的 linked worktree 停在接收該工作的提交上，保留工作目錄並釋出原分支。
+_Avoid_: 將停放等同於一般歸還、刪除分支或移除 worktree。

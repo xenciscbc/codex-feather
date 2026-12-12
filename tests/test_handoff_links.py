@@ -21,6 +21,7 @@ sys.path.insert(0, str(SCRIPTS))
 from feather_handoff import cli, storage  # noqa: E402
 from feather_handoff.records import read_work  # noqa: E402
 from feather_handoff.writing import create_work  # noqa: E402
+import handoff_in_process  # noqa: E402
 
 FIELDS = {"fields": {"goal": "g", "progress": "p", "next": "n"}}
 CROSSES = "the path crosses a link below the repository root; confirm with --exact-root"
@@ -119,12 +120,12 @@ class LinkBase(unittest.TestCase):
         self.addCleanup(storage.reset_roots)
 
     def run_tool(self, project, *args, payload=None, expected=0, exact=False):
-        result = subprocess.run(
-            [sys.executable, "-B", str(TOOL), "--project", str(project), *(["--exact-root"] if exact else []), *args],
-            input=json.dumps(payload, ensure_ascii=False) if payload is not None else None,
-            capture_output=True, text=True, encoding="utf-8", timeout=30)
-        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
-        return json.loads(result.stdout)
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else b""
+        code, output, errors = handoff_in_process.call(project, [*(["--exact-root"] if exact else []), *args], data)
+        # The subprocess read its output as UTF-8 text with universal newlines.
+        stdout = io.TextIOWrapper(io.BytesIO(output), encoding="utf-8").read()
+        self.assertEqual(code, expected, stdout + errors)
+        return json.loads(stdout)
 
     def git_init(self, path: Path) -> None:
         subprocess.run(["git", "init", "--quiet", str(path)], check=True, capture_output=True, timeout=30)

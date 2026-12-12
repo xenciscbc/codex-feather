@@ -13,14 +13,14 @@ Handoffs live in Markdown files inside the project. The tool uses the Python sta
 
 ### Native Codex plugin
 
-The repository packages `handoff`, `handoff-list`, `handoff-save`, `handoff-resume`, `handoff-history`, `handoff-tidy`, `test-design`, `test-speedup`, `setup`, `model`, `auto-on` and `auto-off` as a native plugin. Install the published version through the Git marketplace:
+The repository packages `handoff`, `handoff-list`, `handoff-save`, `handoff-resume`, `handoff-history`, `handoff-tidy`, `leases`, `worktrees`, `test-design`, `test-speedup`, `setup`, `model`, `auto-on` and `auto-off` as a native plugin. Install the published version through the Git marketplace:
 
 ```sh
 codex plugin marketplace add xenciscbc/codex-feather
 codex plugin add codex-feather@codex-feather
 ```
 
-Codex may display plugin-qualified skill names such as `codex-feather:handoff`; their short names are `handoff`, `handoff-list`, `handoff-save`, `handoff-resume`, `handoff-history`, `handoff-tidy`, `test-design`, `test-speedup`, `setup`, `model`, `auto-on` and `auto-off`. Native child-role names have no such prefix.
+Codex may display plugin-qualified skill names such as `codex-feather:handoff`; their short names are `handoff`, `handoff-list`, `handoff-save`, `handoff-resume`, `handoff-history`, `handoff-tidy`, `leases`, `worktrees`, `test-design`, `test-speedup`, `setup`, `model`, `auto-on` and `auto-off`. Native child-role names have no such prefix.
 
 Start a new session and ask **“Use setup to configure Feather for this project”** or specify user scope. Setup first shows the project and user installation status, then asks which component to install, update, remove or migrate. Choices already stated in your request are preserved.
 
@@ -35,6 +35,12 @@ For example: “Use setup to install only handoff maintenance guidance for this 
 After refreshing the plugin, ask setup to update the external configuration. Before uninstalling the plugin, ask setup to remove those managed files. Existing standalone handoff skills require an explicit transition; setup does not install a duplicate. See [plugin setup and lifecycle](docs/plugin.md). Tags through `v1.0.1` do not contain this plugin packaging.
 
 The plugin also includes `$test-design` for a static report of missing tests and `$test-speedup` for speed-up recommendations, incremental analysis and optional measurements. Both are explicitly invoked. Speed-up decisions and measurements live in `.feather/test-speedup/`; test execution requires authorization for the measurement scope. See [testing skills](docs/testing-skills.md). These two skills ship with the plugin, not the standalone handoff installer.
+
+### Git worktrees
+
+Use `$worktrees` to see each checkout's branch, changes, commits, handoffs, lease and Git lock. **Listing can write.** It restores missing Git locks for held leases and removes orphan leases for checkouts Git no longer registers.
+
+Use `$leases` to acquire, renew or release a checkout lease. Taking over another session's lease requires your decision on the version shown. Both skills require explicit invocation and ship with the plugin. See [worktrees and leases](docs/worktrees.md).
 
 ### Standalone installer
 

@@ -1,0 +1,31 @@
+{
+  "source": "https://github.com/xenciscbc/cc-feather.git",
+  "commit": "e55eb0c900bdf60401f847e52a812a3ddad46e66",
+  "version": "0.52.0",
+  "captured_at": "2026-12-12T13:42:53.661977+00:00",
+  "files": {
+    "LICENSE": "7c9bec35bcf0f7d9c8e5d376fe9201e6e0397935e47da0b4a470eada78dacaff",
+    "skills/leases/SKILL.md": "a4f3d9ac48ef568034d5c90726e76f125e005ad3bfc205d874da56f87249b2ef",
+    "skills/leases/scripts/feather_leases/__init__.py": "c192233f7a4dabc936c762ed5e36dd0dc86b5645bd867a6f6728d53f56d12786",
+    "skills/leases/scripts/feather_leases/checkouts.py": "f14ff2ba4b7f45572ada90a79199018ebd35ae32c1610b0c2d10daa14aa034fc",
+    "skills/leases/scripts/feather_leases/cli.py": "573695cc52040625a222443dc7da834ea11e655ee9cf9d9313422c3000facd2e",
+    "skills/leases/scripts/feather_leases/leftover.py": "71d3347bb3ff0aeafe5bcc5cfa5f42648f216ca54355cafdecf634165defd8a8",
+    "skills/leases/scripts/feather_leases/locks.py": "64b25e225ec0d612c19f1fb8ee7bb05c489022f065682b1d1bbb0e8ada16cb9f",
+    "skills/leases/scripts/feather_leases/park.py": "ea8780c9e254cfc9edf731c4d8dc0a8b4fb5f74e132c595a69163be377ea389d",
+    "skills/leases/scripts/feather_leases/records.py": "7bf7610ec7b719ba4ba1908ae77f1d32e74084f0355ff1f8cf19df9895453b71",
+    "skills/leases/scripts/leases.py": "080e762ef669c81a16ea310dac502b14fdd967fa7af8002e2bde04cb78719782",
+    "skills/worktrees/SKILL.md": "9aa8a65bc6683c0f635396952209e6d6e3e9cfcaba367d82c0265064cbd497ef",
+    "tests/test_leases_listing.py": "29dc4e43204cc9e583c196c74c79368e7b3de07432a2358b3d1cbb79c1cb92b2",
+    "tests/test_leases_locks.py": "d5cc610a7a12d86b2529be0b333c7472b30b8aa4f95044f93d7d07277464106f",
+    "tests/test_leases_park.py": "4cb2f885cc0efcc3036340fcbd81fc31b07eba3fbb9cbb0140be9b05223d8b76",
+    "tests/test_leases_takeover.py": "a9fc30929456833719d0164645a8a94b6e681346c1d9d9a810b71d60643a0449",
+    "tests/test_leases_tool.py": "24c8713f38b6d62ba5a22f4d35c9349705a1324389c451f00b9abb850860e16f"
+  },
+  "adaptations": {
+    "runtime": "Keep the lease schema, Git lock reasons and CLI options. Default --runtime to codex for acquire and take-over. Import the adjacent handoff package. Preserve Claude session lock interoperability without instructing Codex to attest those locks. Narrow optional checkout keys, HEAD, held snapshots, store results and error details for mypy. Unknown checkout identities cannot be used for writes, and parking skips an unknown HEAD.",
+    "skills": "Both skills require explicit invocation through agents/openai.yaml. Resolve the launcher within the plugin. No automatic setup, delegation hook, merge-upstream or standalone installer changes. Listing retains relocking and orphan cleanup.",
+    "tests": "Import five behavioral suites using local unittest discovery, assert Codex runtime and CLI success, and validate both plugin entries and invocation policies. Omit test_leases_rules.py, which pins Claude wording and setup configuration. Exercise cross-runtime takeover and stale release with the public CLI, retaining the cc-feather lock reason.",
+    "license": "Upstream LICENSE is included as docs/cc-feather-LICENSE.txt.",
+    "source_verification": "GitHub main and the local cc-feather checkout both resolved to e55eb0c900bdf60401f847e52a812a3ddad46e66 at capture. This is after tag v0.52.0 (b77cdfef9c977bd6d9c440db05dcc50176c7eab3). Hashes cover upstream Git blob bytes before Codex adaptations."
+  }
+}

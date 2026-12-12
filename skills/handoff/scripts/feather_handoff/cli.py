@@ -123,10 +123,11 @@ def main() -> int:
     except (OSError, UnicodeError, ValueError) as error:
         code = error_code(error, store, getattr(args, "command", None))
         result = {"status": "error", "complete": False, "code": code, "message": str(error)}
-        if getattr(error, "lock", None) is not None:
+        lock = getattr(error, "lock", None)
+        if lock is not None:
             # history-locked, not-stale and an unlock conflict report the lock as observed, version included.
-            result["lock"] = error.lock
-        if code == "store-unwritable":
+            result["lock"] = lock
+        if code == "store-unwritable" and store is not None:
             # No fallback: a denied store is reported, never replaced by a location in the Working checkout.
             result.update(store=str(store.directory), access="write", message=(
                 f"The Handoff store {store.directory} is not writable: {error}. The session needs write access to "

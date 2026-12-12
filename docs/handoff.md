@@ -137,9 +137,13 @@ Claude memory 情境也使用同一入口：基本搜尋包含 `claude-memory-di
 `claude-memory-project-non-git` 必須在 Git repository 外的暫存目錄 prepare，否則素材實際上會成為外層 repository 的子目錄，入口會拒絕。專案定位的其他情境名稱與原生回覆驗收準則可從 prepare 的 `--help` 及產生的 `review.json` 查閱。Claude memory 的實際結果見 [外部交接驗收紀錄](claude-memory-validation.md)；既有 Feather 行為見 [交接驗收紀錄](handoff-validation.md)。
 
 
-## cc-feather v0.48.0 對齊
+## cc-feather 0.52.0 與後續 main 對齊
 
-Python 工具與交接格式已核對至 cc-feather v0.48.0（`fbde1ae`），可沿用同一專案的 `.feather/handoffs`。0.42.1 至 0.48.0 的 handoff runtime 與規則未變，本次同步測試的 fixture 共用、程序呼叫縮減與逾時限制；新測試技能另見[測試技能](testing-skills.md)。CLI 的 `--project` 與 `--exact-root` 可放在子命令前後，使用錯誤也會回傳 JSON。詳細紀錄更新會保護後續章節與檔案基準；完成保存與歸檔失敗會回報已保存的狀態與復原方式，避免重複完成身份。清除或封存會檢查可能尚未歸檔的工作與衝突標記。
+已核對 cc-feather `main` 的 `e55eb0c`（v0.52.0 之後）。自上次同步的 `fbde1ae` 起，上游交接工具、格式與技能規則未變，可沿用現有的 `.feather/handoffs`。此次同步九份測試的同程序 CLI 呼叫及相關說明，保留需要實際程序邊界的 Windows 測試。Codex 另補上型別標註與空值檢查。
+
+[Worktree 與租約](worktrees.md) 的清單會透過交接工具讀取各儲存區，依 `環境` 中的完整路徑對應 checkout。查詢交接請用唯讀的 `$handoff-list`。`$worktrees` 和 `$leases list` 的租約清單則可能補鎖與清除孤立租約。完成交接不會歸還租約。
+
+CLI 的 `--project` 與 `--exact-root` 可放在子命令前後，使用錯誤也會回傳 JSON。詳細紀錄更新會保護後續章節與檔案基準；完成保存與歸檔失敗會回報已保存的狀態與復原方式，避免重複完成身份。清除或封存會檢查可能尚未歸檔的工作與衝突標記。
 
 章節邊界採 Markdown ATX 規則：最多三個前導空格、井號後接空格／Tab 或行尾的標題，都能保護後續手動內容；四格縮排或 `##Notes` 仍屬正文。空白工作標題會使讀取與清單回傳 `partial`，保留原檔並標示格式待確認。
 
@@ -149,7 +153,7 @@ Python 工具與交接格式已核對至 cc-feather v0.48.0（`fbde1ae`），可
 
 歷史查詢的 `--work` 使用條目標題。清除與封存透過 Python 工具執行；遇到 `pending-archive` 時保留檔案、回報待歸檔路徑，待歸檔問題另行處理；遇到 `pending-unknown` 時先釐清或修復該工作，不能據此判定歷史可移除。完整復原流程見 [handoff skill](../skills/handoff/SKILL.md#clear-and-seal-results)。
 
-本次追加同步的標頭修正，讓清單、讀取與欄位更新都以相同的 fence-aware ATX 規則判斷標頭終點。章節內的 `下一步：` 等文字因此保留為正文；LF／CRLF 以外的換行字元仍留在原欄位內。
+清單、讀取與欄位更新都以相同的 fence-aware ATX 規則判斷標頭終點。章節內的 `下一步：` 等文字因此保留為正文；LF／CRLF 以外的換行字元仍留在原欄位內。
 
 所有交接 runtime 的 Git 呼叫共用同一個 helper，從 PATH 的完整路徑尋找 Git，停用 pager、fsmonitor 與可選 index 更新。Git 無法啟動或逾時時，保存回傳 `tracking-failed`／`git-unavailable`，保留工作並等待 Git 恢復；已完成的工作在此情況下不會自動歸檔。對可能從 promisor remote 取得物件的命令，先檢查設定，Git 2.45+ 加上 `--no-lazy-fetch`；較舊 Git 或無法確認設定時回報原因，等待環境修復。詳細 PATH 規則與復原方式見 [工具說明](../skills/handoff/references/tool.md)。
 

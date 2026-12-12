@@ -8,8 +8,8 @@ stores are read only: the work file names, each one's status line and whether hi
 their paths pass the existing link checks, and nothing is written in another checkout.
 
 The fixture and its isolated Git environment are those of tests/test_handoff_shared_store.py: a unique directory made
-with mkdtemp under FEATHER_LINK_TEST_DIR when it is set, synthetic data only, removed on cleanup. The tool runs as a
-subprocess with --project; the in-process cases drive only the CLI entry point. The 0.30.0-style records of the
+with mkdtemp under FEATHER_LINK_TEST_DIR when it is set, synthetic data only, removed on cleanup. The tool runs in the
+test process through its CLI entry point with --project; the other in-process cases drive only the CLI entry point. The 0.30.0-style records of the
 upgrade case are written directly into a linked worktree's own `.feather/handoffs/`. The unreadable-store case denies
 listing the store directory with a denying ACL entry on Windows and permission bits on POSIX, and is skipped with the
 reason when the platform or user can still list it; the link case is skipped where no directory link can be made."""

@@ -14,7 +14,9 @@ the read-only attribute on directories, and on POSIX with permission bits. Each 
 holds and is skipped with the reason when the platform or user can still create files there, for example when
 running as root or on a volume that ignores permission bits. Every ACL or mode change is restored before the base is
 removed. The fixture and its isolated Git environment are those of tests/test_handoff_shared_store.py; the tool runs
-as a subprocess with --project, and the in-process cases drive only the CLI entry point."""
+in the test process through its CLI entry point with --project, except in
+test_a_target_held_open_is_not_reported_as_an_unwritable_store, which holds a record open and starts it as a
+subprocess, and the other in-process cases drive only the CLI entry point."""
 import errno
 import hashlib
 import os
@@ -365,12 +367,13 @@ class OtherFailuresKeepTheirCodesTest(SharedBase):
     def test_a_target_held_open_is_not_reported_as_an_unwritable_store(self):
         if not WINDOWS:
             self.skipTest("POSIX rename replaces a file another process holds open, so there is no failure")
-        created = self.run_tool(self.wt1, "create", "--work", "a.md", payload={"title": "a", "fields": FIELDS})
+        created = self.run_tool(self.wt1, "create", "--work", "a.md", payload={"title": "a", "fields": FIELDS},
+                                process=True)
         before = self.tree()
         # Python opens without FILE_SHARE_DELETE, so replacing the held file fails although the store is writable.
         with (self.store / "a.md").open("rb"):
             result = self.run_tool(self.wt1, "update", "--work", "a.md", expected=2,
-                                   payload={"version": created["version"], "fields": {"next": "m"}})
+                                   payload={"version": created["version"], "fields": {"next": "m"}}, process=True)
         self.assertEqual((result["status"], result["code"]), ("error", "io"), result)
         self.assertEqual(self.changed(before, self.tree()), set())
 
