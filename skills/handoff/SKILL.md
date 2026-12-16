@@ -29,7 +29,7 @@ All managed create, update, completion, retry, clear, and seal operations use [t
 
 Identify the work and requested operation; ask if a bare invocation identifies neither. Record concrete findings and actual verification, including values needed to resume. Mark untested claims as unverified. Replace stale status rather than accumulating a transcript; retain useful goals and constraints.
 
-Create new work using [the tool](references/tool.md). Write `進度` as a concise one- or two-sentence progress summary; preserve longer evidence under optional `## 詳細紀錄` and retain the other constraints and verification fields. The list displays that summary directly. Existing long progress values may be shown as excerpts, but read-only requests never rewrite them.
+Create new work using [the tool](references/tool.md). Write `進度` as a concise one- or two-sentence progress summary; preserve longer evidence under optional `## 詳細紀錄` and retain the other constraints and verification fields. The list displays that summary directly. The list may show existing long progress values as excerpts, while `read` returns them whole. Read-only requests never rewrite them.
 
 Keep the existing on-disk schema for compatibility, with each required field once and nonempty. Write free-text field values and user-facing replies in the user's language; keep machine-recognized field labels and the three status tokens unchanged:
 

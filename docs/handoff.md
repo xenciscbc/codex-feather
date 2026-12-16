@@ -137,9 +137,11 @@ Claude memory 情境也使用同一入口：基本搜尋包含 `claude-memory-di
 `claude-memory-project-non-git` 必須在 Git repository 外的暫存目錄 prepare，否則素材實際上會成為外層 repository 的子目錄，入口會拒絕。專案定位的其他情境名稱與原生回覆驗收準則可從 prepare 的 `--help` 及產生的 `review.json` 查閱。Claude memory 的實際結果見 [外部交接驗收紀錄](claude-memory-validation.md)；既有 Feather 行為見 [交接驗收紀錄](handoff-validation.md)。
 
 
-## cc-feather 0.52.0 與後續 main 對齊
+## 對齊 cc-feather 0.52.1
 
-已核對 cc-feather `main` 的 `e55eb0c`（v0.52.0 之後）。自上次同步的 `fbde1ae` 起，上游交接工具、格式與技能規則未變，可沿用現有的 `.feather/handoffs`。此次同步九份測試的同程序 CLI 呼叫及相關說明，保留需要實際程序邊界的 Windows 測試。Codex 另補上型別標註與空值檢查。
+交接工具已對齊 cc-feather v0.52.1（`fb62b86`）。`list` 最多顯示進度的前 240 字，超過時會標示 `progress_truncated: true`。`read` 回傳完整的 `progress`，不附 `progress_truncated`。要追加進度時，先用 `read` 取得全文與版本，再用 `update` 存回，避免用清單摘錄覆蓋原文。
+
+既有交接檔可直接沿用。這項修正不會改寫舊檔，也無法還原先前已被截掉的文字。
 
 [Worktree 與租約](worktrees.md) 的清單會透過交接工具讀取各儲存區，依 `環境` 中的完整路徑對應 checkout。查詢交接請用唯讀的 `$handoff-list`。`$worktrees` 和 `$leases list` 的租約清單則可能補鎖與清除孤立租約。完成交接不會歸還租約。
 

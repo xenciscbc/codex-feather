@@ -115,11 +115,24 @@ class HandoffToolTest(unittest.TestCase):
         self.assertEqual([i["work"] for i in result["items"]], ["config-audit.md", "old.md"])
         old = result["items"][1]
         self.assertTrue(old["progress_truncated"])
-        self.assertLessEqual(len(old["progress"]), 240)
+        self.assertEqual(old["progress"], ("等待資料。" * 100)[:240])
         self.assertEqual(old["record_status"], "格式待確認")
         read = self.run_tool("read", "--work", "old.md", expected=2)
         self.assertIn("等待資料。" * 100, read["content"])
+        self.assertEqual(read["progress"], "等待資料。" * 100)
+        self.assertNotIn("progress_truncated", read)
         self.assertEqual(before, self.snapshot())
+
+    def test_read_then_append_preserves_progress_beyond_list_excerpt(self):
+        progress = "甲" * 240 + "原始結尾。"
+        self.run_tool("create", "--work", "long.md", payload={
+            "fields": {"goal": "Check TLS", "progress": progress, "next": "Verify certificate"}})
+        read = self.run_tool("read", "--work", "long.md")
+        self.run_tool("update", "--work", "long.md", payload={
+            "version": read["version"], "fields": {"progress": read["progress"] + "已驗證。"}})
+        updated = self.run_tool("read", "--work", "long.md")
+        self.assertEqual(updated["progress"], progress + "已驗證。")
+        self.assertNotIn("progress_truncated", updated)
 
     def test_create_summary_and_details_then_read_preserving_existing_work(self):
         self.write_work()

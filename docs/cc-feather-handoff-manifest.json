@@ -1,20 +1,20 @@
 {
   "source": "https://github.com/xenciscbc/cc-feather.git",
-  "commit": "e55eb0c900bdf60401f847e52a812a3ddad46e66",
-  "version": "0.52.0",
-  "captured_at": "2026-12-12T13:42:53.661977+00:00",
+  "commit": "fb62b8633aff8dbfaf065be91199d1ad6d00b0e5",
+  "version": "0.52.1",
+  "captured_at": "2026-12-16T00:24:39.675501+00:00",
   "files": {
     "skills/handoff-history/SKILL.md": "171fc9484ee0dfb0560dda436db75880ef457b504aceebdfeb959095e0a117d7",
     "skills/handoff-list/SKILL.md": "4cb68d49aea6d224f270703d14e4451bb3c6b9a7a550faa807102ac28d959d89",
     "skills/handoff-resume/SKILL.md": "dae764e50a5fea1293fa13ee6303825fdc290d87640b4793ba571805b968da0b",
     "skills/handoff-save/SKILL.md": "5486b652a8185a8cd519e5753febd7e97d1c8363548a59e3d219206ee4301d53",
     "skills/handoff-tidy/SKILL.md": "c4ae47301309e51212e285ba3f07e76e2f2a304f347519f7f141eedcd849ad7e",
-    "skills/handoff/SKILL.md": "cc4887062566df45d358941edd8f9787da8ebb95bc55c2daed38493e3b44e041",
+    "skills/handoff/SKILL.md": "56bdc83e42c3c714c99e8d9987ff4777db2b15f49321f714d905bd3ceabcac49",
     "skills/handoff/references/claude-memory-links.md": "15b44349b650748f3ae614d06a728378fd6e1dbdce41aee71dc964d2f1d507f2",
     "skills/handoff/references/claude-memory-location.md": "d30eb3ddbc5de81fe1e47f764639808c660c984439924bc6d0db86812b54a19d",
     "skills/handoff/references/claude-memory.md": "2e6b0e4c5cbfee9b1529c02f98efd0fa43e9d190af85cf7651ffaf697dffa93d",
     "skills/handoff/references/snapshots.md": "f1b439a4695aec5e2d07dfc1624bfd55eb4c5efac0f3304ce503d5e001a0846d",
-    "skills/handoff/references/tool.md": "eca3455cd5b5b8c5ddced609f3947a164b81568145bc582636dd270abe85cce9",
+    "skills/handoff/references/tool.md": "ccb7869412752754bba5bc95a1e8d68056f3ad15614858ace100fdbe446fa5b5",
     "skills/handoff/scripts/feather_handoff/__init__.py": "734d59568233868e61dffbbad4cbc721b40a94d169cf965221d51f534e5470d2",
     "skills/handoff/scripts/feather_handoff/adopt.py": "0f98ce3fe6bd898e997d247a13fa5ba55b65a615f25391329b2fb9046618fe20",
     "skills/handoff/scripts/feather_handoff/archiving.py": "e62db72f21a45fa9438f582091b9258538cca22cd9b02932d4a401c9f7ad60f8",
@@ -24,7 +24,7 @@
     "skills/handoff/scripts/feather_handoff/history_mutations.py": "6c709beadb0ebd4ae4acdb4750639aa5852945d990be399b2051dc88ecad9a52",
     "skills/handoff/scripts/feather_handoff/observations.py": "1f6dc4e776e81b55f9aa244361b1e403a3064918495d58df6333e5aa1edc1aac",
     "skills/handoff/scripts/feather_handoff/other_stores.py": "4d48cec22c09bfc17551da7ceaac39b9e709eded11948f479cc68a44dab83784",
-    "skills/handoff/scripts/feather_handoff/records.py": "6aa23ce3d37ac3e7dd924f78a52dcfbfe8ae6348d7893d1104877decfa1eb506",
+    "skills/handoff/scripts/feather_handoff/records.py": "bd57ac04c1ba26d8d7fce4f65bb5be3bcda6d06d76be72c7bb471bdf69e59527",
     "skills/handoff/scripts/feather_handoff/storage.py": "835d374156427edc41c283c366e3fbc4504433683659796307a0f0160fa797c3",
     "skills/handoff/scripts/feather_handoff/tracking.py": "0a0a22530901ebfef260466749526d8e36c27cec9c8b2c8d40d096d578cadaf4",
     "skills/handoff/scripts/feather_handoff/writing.py": "3391a2998a84626e9339f86d4fac8234b2e301a22cdb73721ed135b3b20c084d",
@@ -50,7 +50,7 @@
     "tests/test_handoff_storage.py": "9258d31ba84c0743d38e5ea1e7e1fa7a2d33ffc4ba9a7212f3d1f5263f0f8151",
     "tests/test_handoff_store_checkout.py": "2e9d1949d893f4d8c48e0dd9d502ab094e6ee36ab44cc37030aaf94f17abd41f",
     "tests/test_handoff_tidy_merge.py": "743fade7fad06bb1b805764fec512e00290d4a69993000047f7eb178d6a9011e",
-    "tests/test_handoff_tool.py": "cf3655dca105764fcafa680cffaa5fd2a297a9f07cf67f5352a6d248125cbf4f",
+    "tests/test_handoff_tool.py": "f2696f21a6ea51c2f454627e22a079490b7af5ee8538e475d1566a84b321c777",
     "tests/test_handoff_tracking_probe.py": "77759cc2c0b5f79d8efde159415562613da7fcae793a3b69628338d604eacb4d",
     "tests/test_handoff_unwritable_store.py": "9be04090e5fedb409414e4466a2b7822522b392efa3a16fadd813e7ebad3cdfb"
   },
@@ -59,10 +59,10 @@
     "tracking": "Retain the shared cc-feather tracking marker for cross-runtime interoperability.",
     "ctime": "Retain codex-feather same-API ctime checks and non-Windows cross-API ctime checks; preserve prior regression tests.",
     "skill": "Keep Codex explicit invocation through agents/openai.yaml and automatic plan-review bookkeeping. Preserve unresolved review claims under current project guidance without importing Claude Acceptance-gate passes, HELD or Dispatch-record workflows. Adopt Git-unavailable/promisor recovery and handoff-tidy with a Codex entry, analyst routing via feather-delegation and inherited read/write confirmation boundaries. Adapt handoff-history to Codex explicit invocation and prefer the user/client timezone before the host-offset fallback.",
-    "scope": "No upstream changes to handoff scripts, skills or references since 0.48.0. Sync the nine handoff test files changed on main after v0.52.0. SharedBase and module helpers share handoff_in_process.run_json for encoding, exact-root selection and assertions around the CLI entry point, retaining real processes for pending deletion and open file handles on Windows. Leases and worktrees are tracked separately in cc-feather-worktrees-manifest.json.",
+    "scope": "Sync the 0.52.1 read fix, handoff skill, tool reference and partial-listing regression. Add a Codex read-update-read test for progress beyond 240 characters. Leases and worktrees are tracked separately in cc-feather-worktrees-manifest.json.",
     "typing": "Keep explicit JSON-container and file-identity annotations in observations.py, the string-list annotation in writing.py, and explicit None branches in archiving.py so mypy --check-untyped-defs passes without changing runtime behavior. Model the history lock location shared by Store and the adoption source, accept undated history matching, annotate store and adoption JSON containers, and narrow optional exception details without changing the record format.",
     "encoding": "Document UTF-8 decoding for captured output and the PowerShell Console.OutputEncoding setting observed in native trials. Add a public CLI read regression under cp950 and cp1252; the shared runtime already emits UTF-8 and needs no encoding change. Require PYTHONIOENCODING=utf-8 on Python JSON producers, or explicit UTF-8 when writing input files.",
-    "source_verification": "GitHub main and the local cc-feather checkout both resolved to e55eb0c900bdf60401f847e52a812a3ddad46e66 at capture. This is after tag v0.52.0 (b77cdfef9c977bd6d9c440db05dcc50176c7eab3). Hashes cover upstream Git blob bytes before Codex adaptations."
+    "source_verification": "GitHub main and the local v0.52.1 tag resolved to fb62b8633aff8dbfaf065be91199d1ad6d00b0e5. Local HEAD 60fe517 differs only in docs/setup-validation.md. Hashes cover upstream Git blob bytes before Codex adaptations."
   },
-  "previous_commit": "fbde1ae3871980f578952680f3201be6b43fa1e4"
+  "previous_commit": "e55eb0c900bdf60401f847e52a812a3ddad46e66"
 }

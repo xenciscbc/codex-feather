@@ -19,7 +19,7 @@ def valid_time(value: str) -> bool:
         return False
 
 
-def summary(snapshot: Snapshot) -> dict:
+def summary(snapshot: Snapshot, excerpt: bool = True) -> dict:
     text = snapshot.text
     title = re.search(r"(?m)^# (.+)$", text)
     start = title.end() if title else 0
@@ -47,7 +47,8 @@ def summary(snapshot: Snapshot) -> dict:
         baseline_state = "invalid"
         problems.append(str(error))
     return {"work": snapshot.path.name, "title": title.group(1).strip() if title else snapshot.path.stem,
-            **fields, "progress": fields["progress"][:240], "progress_truncated": len(fields["progress"]) > 240,
+            **fields, **({"progress": fields["progress"][:240], "progress_truncated": len(fields["progress"]) > 240}
+                         if excerpt else {}),
             "version": snapshot.version, "problems": problems, "snapshot_state": baseline_state,
             "record_status": "格式待確認" if problems else
             ("完成待歸檔" if fields["status"] == "完成" else fields["status"])}
@@ -87,6 +88,7 @@ def list_work(store: Store) -> dict:
 
 def read_work(store: Store, name: str) -> dict:
     snapshot = read_file(store.work_path(name))
-    item = summary(snapshot)
+    # read feeds edits: a list-style excerpt here would be written back by update and drop progress.
+    item = summary(snapshot, excerpt=False)
     return {**item, "work_status": item["status"], "status": "partial" if item["problems"] else "ok",
             "complete": not item["problems"], "content": snapshot.text}

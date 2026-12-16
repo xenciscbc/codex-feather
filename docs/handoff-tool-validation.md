@@ -1,5 +1,13 @@
 # 交接檔案工具驗收
 
+## 2026-12-16 同步 cc-feather 0.52.1 的完整進度讀取修正
+
+GitHub `main` 和本機 v0.52.1 標籤均指向 `fb62b86`。本機 HEAD `60fe517` 僅多了上游驗收文件的更新。逐一核對[同步清單](cc-feather-handoff-manifest.json)的 49 個 Git blob，相較 `e55eb0c` 只有 `records.py`、handoff 技能、工具參考文件與 `test_handoff_tool.py` 改變。同步後的 `records.py` 與上游內容一致。
+
+新增的讀取、追加、再讀取測試在修正前失敗，修正後通過。另以 cc-feather CLI 在臨時專案建立 245 字進度，依序用 Codex 和 cc-feather 讀取並各追加 9 字。兩邊清單都只顯示前 240 字並標示截斷，單筆讀取都回傳全文且不含 `progress_truncated`，最後 Codex 讀回完整 263 字。
+
+Windows、Python 3.11.9，沿用下方的 Git 測試環境隔離方式。沙箱內的 junction 替換案例收到 `internal`，在沙箱外用臨時目錄重跑 `python -X utf8 -B -m unittest discover -s tests -p "test_handoff*.py" -v`，該案例通過。共 418 項，409 項通過、9 項略過，無失敗或錯誤。
+
 ## 2026-12-12 同步交接測試與 worktree 技能
 
 GitHub `main` 與本機 cc-feather 的 HEAD 均為 `e55eb0c900bdf60401f847e52a812a3ddad46e66`。這個提交在 v0.52.0 之後，包含第五批測試加速。以 Git blob 核對[交接清單](cc-feather-handoff-manifest.json)的 49 個來源和 [worktree 清單](cc-feather-worktrees-manifest.json)的 16 個來源，包含[上游授權](cc-feather-LICENSE.txt)。
