@@ -45,7 +45,11 @@ python '<setup.py>' remove --project 'D:/work/my-project' --scope project --comp
 
 在已連接 ai-mcp 的 Codex session 手動呼叫 `$claude-collab`。啟動需要 Python 3.11+、Git、環境變數 `CODEX_THREAD_ID`，以及主要 worktree 下 `.feather/claude-collab/` 的寫入權限。綁定工具會先在該目錄建立內容為 `*` 的 `.gitignore`，保留既有檔案和專案根目錄的規則。解除綁定後仍保留共用忽略檔。Git 已追蹤的檔案不受新增規則影響。
 
-[綁定工具](../skills/claude-collab/scripts/collab.py) 只執行 `git rev-parse --show-toplevel` 與 `git worktree list --porcelain -z`。每個 Codex session 在共用目錄有自己的 `<CODEX_THREAD_ID>.json`，記錄 Codex session、Claude session 及工作 checkout。無法寫入時啟動失敗，不改存其他位置。
+[綁定工具](../skills/claude-collab/scripts/collab.py) 固定從啟動協作的目錄執行，Git 指令限於 `git rev-parse --show-toplevel` 與 `git worktree list --porcelain -z`。每個 Codex session 在共用目錄有自己的 `<CODEX_THREAD_ID>.json`，記錄 Codex session、Claude session 和啟動時的 worktree。無法寫入時啟動失敗，不改存其他位置。
+
+Claude 每次派工可指定同一儲存庫已登記的 worktree 根目錄絕對路徑，例如 `D:/project/.claude/worktrees/feature-a`。首次綁定和後續核對都可傳入 `--worktree`。工具驗證通過後以 `target_worktree` 回傳這次的工作位置。新派工未指定時預設使用啟動時的 worktree。更換工作位置不會改寫綁定，也不需要重新啟動。
+
+若指定位置不屬於同一個儲存庫、已失效、超出使用者授權或遭沙箱拒絕，Codex 會回報受阻並保留綁定，不會改到其他目錄執行。
 
 只有 Claude 在派工中指名的測試或測試套件可以間接使用 Git。測試可唯讀查詢專案 Git 資訊，初始化、提交或建立 worktree 等寫入只允許在隔離的暫存測試儲存庫內進行。專案的 linked worktree 仍共用 Git 狀態。禁止透過測試變更專案 Git 狀態、推送或發布。若無法確認測試及其準備、清理步驟的影響範圍，先停下來回報 Claude。
 

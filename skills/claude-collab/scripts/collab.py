@@ -18,7 +18,7 @@ class OtherSender(ValueError):
 SENDER = re.compile(r"[\w.-]+/[\w.-]+")
 
 
-def worktrees() -> tuple[Path, Path]:
+def worktrees() -> tuple[Path, Path, list[Path]]:
     # The handoff and lease helpers perform other Git operations. Keep this list closed.
     def git(*args):
         result = subprocess.run(
@@ -33,9 +33,15 @@ def worktrees() -> tuple[Path, Path]:
     if not listing.endswith("\0\0") or not Path(top).is_absolute():
         raise ValueError("Incomplete worktree information")
     records = [row.split("\0") for row in listing[:-2].split("\0\0")]
-    if "bare" in records[0] or any(not row[0].startswith("worktree ") for row in records):
+    if any(not row[0].startswith("worktree ") for row in records):
         raise ValueError("Cannot identify a main working checkout")
-    roots = [Path(row[0].removeprefix("worktree ")) for row in records]
+    roots = []
+    for index, row in enumerate(records):
+        if any(field.partition(" ")[0] in {"prunable", "bare"} for field in row[1:]):
+            if index == 0:
+                raise ValueError("Main checkout is unavailable")
+            continue
+        roots.append(Path(row[0].removeprefix("worktree ")))
     current = Path(top).resolve(strict=True)
     if (not roots[0].is_absolute() or not Path.cwd().resolve().is_relative_to(current)
             or not any(root.is_absolute() and root.resolve() == current for root in roots)):
@@ -43,7 +49,41 @@ def worktrees() -> tuple[Path, Path]:
     main = roots[0].resolve(strict=True)
     if not (main / ".git").exists():
         raise ValueError("Main checkout is unavailable")
-    return current, main
+    return current, main, roots
+
+
+def git_directory(root: Path) -> Path:
+    marker = root / ".git"
+    if marker.is_dir():
+        return marker.resolve(strict=True)
+    if not marker.is_file():
+        raise ValueError("Missing worktree metadata")
+    pointer = marker.read_text(encoding="utf-8").rstrip("\r\n")
+    if not pointer.startswith("gitdir: "):
+        raise ValueError("Invalid worktree metadata")
+    return (root / pointer.removeprefix("gitdir: ")).resolve(strict=True)
+
+
+def assignment_target(requested: str | None, launch: Path, roots: list[Path]) -> Path:
+    """Select a listed root for this request without changing cwd or the binding."""
+    if requested is None:
+        return launch
+    target = Path(requested)
+    if not target.is_absolute() or target not in roots:
+        raise ValueError("Expected an absolute worktree root registered in the launch repository")
+    resolved = target.resolve(strict=True)
+    if resolved != target or not resolved.is_dir():
+        raise ValueError("Assigned worktree is missing or redirected")
+    # Git can still list an old path after another checkout has taken its place.
+    # Verify both pointers without running Git inside the requested checkout.
+    if target != roots[0]:
+        admin = git_directory(target)
+        if admin.parent != git_directory(roots[0]) / "worktrees":
+            raise ValueError("Assigned worktree belongs to another repository")
+        backlink = (admin / "gitdir").read_text(encoding="utf-8").rstrip("\r\n")
+        if (admin / backlink).resolve(strict=True) != resolved / ".git":
+            raise ValueError("Assigned worktree registration does not match its checkout")
+    return resolved
 
 
 def check_path(path: Path, *, directory: bool) -> None:
@@ -82,7 +122,8 @@ def write_state(path: Path, state: dict) -> None:
         temp.unlink(missing_ok=True)
 
 
-def run(action: str, sender: str | None = None, client: str | None = None) -> dict:
+def run(action: str, sender: str | None = None, client: str | None = None,
+        worktree: str | None = None) -> dict:
     thread = os.environ.get("CODEX_THREAD_ID", "")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", thread):
         raise ValueError("Missing or invalid CODEX_THREAD_ID")
@@ -92,10 +133,10 @@ def run(action: str, sender: str | None = None, client: str | None = None) -> di
     if action in ("bind", "check"):
         if client != "claude-cli" or not SENDER.fullmatch(sender or ""):
             raise OtherSender("Expected claude-cli and the full agent/session_id from the sender header")
-    elif action not in ("start", "stop") or sender is not None or client is not None:
+    elif action not in ("start", "stop") or any(arg is not None for arg in (sender, client, worktree)):
         raise ValueError("Invalid session control command")
 
-    current, main = worktrees()
+    current, main, roots = worktrees()
     folder = main
     for part in (".feather", "claude-collab"):
         folder = folder / part
@@ -106,6 +147,15 @@ def run(action: str, sender: str | None = None, client: str | None = None) -> di
         ensure_ignore_file(folder)
     path = folder / (thread + ".json")
     identity = {"codex_session_id": thread, "worktree": str(current)}
+
+    def assignment(status: str) -> dict:
+        # A bad target blocks this request alone. Keep the verified sender bound.
+        binding = {**identity, "claude_session_id": sender}
+        try:
+            target = assignment_target(worktree, current, roots)
+        except (OSError, ValueError, RuntimeError) as error:
+            return {"status": "blocked", **binding, "message": str(error)}
+        return {"status": status, **binding, "target_worktree": str(target)}
 
     def read_binding():
         check_path(path, directory=False)
@@ -126,7 +176,7 @@ def run(action: str, sender: str | None = None, client: str | None = None) -> di
             raise ValueError("No bound sender")
         if bound != sender:
             raise OtherSender("Sender does not match the bound Claude session")
-        return {"status": "matched", **identity, "claude_session_id": sender}
+        return assignment("matched")
 
     # Serialize competing first messages and manual resets for this thread only.
     guard = path.with_suffix(".lock")
@@ -149,7 +199,7 @@ def run(action: str, sender: str | None = None, client: str | None = None) -> di
                 raise OtherSender("Already bound to another sender")
             raise ValueError("Already bound. Only the user can restart collaboration")
         write_state(path, {**identity, "claude_session_id": sender})
-        return {"status": "bound", **identity, "claude_session_id": sender}
+        return assignment("bound")
     finally:
         guard.unlink()
 
@@ -159,6 +209,7 @@ def main() -> int:
     parser.add_argument("action", choices=("start", "bind", "check", "stop"))
     parser.add_argument("--sender")
     parser.add_argument("--client")
+    parser.add_argument("--worktree", help="Absolute worktree root for this bind/check request only")
     try:
         result = run(**vars(parser.parse_args()))
     except OtherSender as error:
@@ -168,7 +219,7 @@ def main() -> int:
         print(json.dumps({"status": "error", "message": str(error)}))
         return 1
     print(json.dumps(result))
-    return 0
+    return 1 if result["status"] == "blocked" else 0
 
 
 if __name__ == "__main__":

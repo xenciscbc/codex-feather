@@ -1,4 +1,4 @@
-"""Exercise the binding helper on disk without creating or changing Git worktrees."""
+"""Exercise the binding helper on disk, including disposable linked worktrees."""
 
 import json
 import os
@@ -30,7 +30,9 @@ class BindingTests(unittest.TestCase):
         self.path = self.folder / "thread-A.json"
         self.current = self.linked
         self.enterContext(mock.patch.dict(os.environ, CODEX_THREAD_ID="thread-A"))
-        self.enterContext(mock.patch.object(collab, "worktrees", side_effect=lambda: (self.current, self.main)))
+        self.enterContext(mock.patch.object(
+            collab, "worktrees", side_effect=lambda: (self.current, self.main, [self.main, self.linked])
+        ))
         self.main.mkdir()
         self.linked.mkdir()
 
@@ -108,13 +110,24 @@ class BindingTests(unittest.TestCase):
         with mock.patch.dict(os.environ, CODEX_THREAD_ID="thread-B"):
             self.assertEqual(collab.run("check", OTHER, CLIENT)["status"], "matched")
 
-    def test_changed_checkout_cannot_use_binding(self):
+    def test_running_helper_outside_launch_checkout_is_still_an_error(self):
         collab.run("start")
         collab.run("bind", CLAUDE, CLIENT)
         self.current = self.main
         with self.assertRaises(ValueError):
             collab.run("check", CLAUDE, CLIENT)
         self.assertTrue(self.path.exists())
+
+    def test_target_cannot_be_used_to_switch_sender_or_reset_the_session(self):
+        collab.run("start")
+        collab.run("bind", CLAUDE, CLIENT)
+        before = self.path.read_bytes()
+        with self.assertRaises(collab.OtherSender):
+            collab.run("check", OTHER, CLIENT, worktree="invalid")
+        for action in ("start", "stop"):
+            with self.assertRaises(ValueError):
+                collab.run(action, worktree=str(self.main))
+        self.assertEqual(self.path.read_bytes(), before)
 
     def test_missing_or_corrupt_state_never_recreated_by_sender(self):
         for action in ("bind", "check"):
@@ -203,13 +216,105 @@ class WorktreeTests(unittest.TestCase):
             return result
 
     def test_resolve_linked_checkout_from_subdirectory(self):
-        self.assertEqual(self.resolve(self.output), (self.work, self.main))
+        self.assertEqual(self.resolve(self.output), (self.work, self.main, [self.main, self.work]))
+
+    def test_prunable_checkout_is_not_a_target(self):
+        listing = self.output + f"worktree {self.main / 'stale'}\0prunable missing gitdir\0\0"
+        self.assertEqual(self.resolve(listing)[2], [self.main, self.work])
 
     def test_refuse_bare_truncated_or_unregistered_worktree(self):
         for output in ("", self.output[:-1], self.output.replace("HEAD abc", "bare"),
                        f"worktree {self.main}\0\0", "worktree relative\0\0"):
             with self.subTest(output=output), self.assertRaises(ValueError):
                 self.resolve(output)
+
+
+class AssignmentTests(unittest.TestCase):
+    def setUp(self):
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.main = tmp / "main"
+        self.linked = self.main / ".claude" / "worktrees" / "派工 A"
+        self.other = tmp / "other"
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, CODEX_THREAD_ID="F01")
+        self.main.mkdir()
+        self.git("init", "--quiet")
+        self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                 "commit", "--quiet", "--allow-empty", "-m", "fixture")
+        self.git("worktree", "add", "--quiet", "--detach", str(self.linked), "HEAD")
+        self.launch = self.main
+        self.state = self.main / ".feather/claude-collab/F01.json"
+
+    def git(self, *args):
+        subprocess.run(["git", *args], cwd=self.main, env=self.env, check=True, timeout=30)
+
+    def invoke(self, action, target=None, *, expected):
+        args = [sys.executable, "-I", "-B", str(Path(collab.__file__).resolve()), action]
+        if action in ("bind", "check"):
+            args.extend(["--client", CLIENT, "--sender", CLAUDE])
+        if target is not None:
+            args.extend(["--worktree", str(target)])
+        result = subprocess.run(args, cwd=self.launch, env=self.env, capture_output=True, timeout=40)
+        self.assertEqual(result.returncode, int(expected == "blocked"), result.stderr + result.stdout)
+        response = json.loads(result.stdout)
+        self.assertEqual(response["status"], expected, response)
+        return response
+
+    def test_f01_main_to_nested_linked_and_back_without_rebinding(self):
+        self.invoke("start", expected="waiting")
+        bound = self.invoke("bind", self.linked, expected="bound")
+        self.assertEqual(Path(bound["target_worktree"]), self.linked)
+        probe = Path(bound["target_worktree"]) / "write-probe.txt"
+        probe.write_text("F01", encoding="utf-8")
+        self.assertEqual((self.linked / probe.name).read_text(encoding="utf-8"), "F01")
+        self.assertFalse((self.main / probe.name).exists())
+        original = self.state.read_bytes()
+        self.assertEqual(json.loads(original), {
+            "codex_session_id": "F01", "claude_session_id": CLAUDE, "worktree": str(self.main)
+        })
+        for requested, target in ((None, self.main), (self.linked, self.linked), (self.main, self.main)):
+            response = self.invoke("check", requested, expected="matched")
+            self.assertEqual(Path(response["target_worktree"]), target)
+            self.assertEqual(original, self.state.read_bytes())
+        self.invoke("stop", expected="stopped")
+        self.assertFalse(self.state.exists())
+
+    def test_invalid_target_blocks_only_that_assignment_and_never_falls_back(self):
+        self.git("init", "--quiet", str(self.other))
+        self.invoke("start", expected="waiting")
+        blocked = self.invoke("bind", self.other, expected="blocked")
+        self.assertEqual(blocked["claude_session_id"], CLAUDE)
+        self.assertNotIn("target_worktree", blocked)
+        before = self.state.read_bytes()
+        for target in ("", ".", self.linked.relative_to(self.main), self.linked.parent, self.other):
+            with self.subTest(target=target):
+                self.assertNotIn("target_worktree", self.invoke("check", target, expected="blocked"))
+        self.invoke("check", self.linked, expected="matched")
+        self.assertFalse((self.other / ".feather").exists())
+        self.assertEqual(self.state.read_bytes(), before)
+
+    def test_registered_path_reused_by_another_repository_is_blocked(self):
+        self.invoke("start", expected="waiting")
+        self.invoke("bind", expected="bound")
+        self.linked.rename(self.main.parent / "moved")
+        self.git("init", "--quiet", str(self.linked))
+        self.invoke("check", self.linked, expected="blocked")
+        self.invoke("check", expected="matched")
+
+    def test_linked_launch_defaults_to_itself_and_allows_new_sibling(self):
+        self.launch = self.linked
+        self.invoke("start", expected="waiting")
+        bound = self.invoke("bind", self.main, expected="bound")
+        self.assertEqual(Path(bound["target_worktree"]), self.main)
+        sibling = self.other
+        self.git("worktree", "add", "--quiet", "--detach", str(sibling), "HEAD")
+        reply = self.invoke("check", sibling, expected="matched")
+        self.assertEqual(Path(reply["target_worktree"]), sibling)
+        self.git("worktree", "remove", str(sibling))
+        self.invoke("check", sibling, expected="blocked")
+        reply = self.invoke("check", expected="matched")
+        self.assertEqual(Path(reply["target_worktree"]), self.launch)
+        self.assertFalse((self.linked / ".feather").exists())
 
 
 if __name__ == "__main__":
