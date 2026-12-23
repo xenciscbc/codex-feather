@@ -43,9 +43,11 @@ python '<setup.py>' remove --project 'D:/work/my-project' --scope project --comp
 
 ## 與 Claude Code 協作
 
-在已連接 ai-mcp 的 Codex session 手動呼叫 `$claude-collab`。啟動需要 Python 3.11+、Git、環境變數 `CODEX_THREAD_ID`，以及主要 worktree 下 `.feather/claude-collab/` 的寫入權限。使用前由 Claude 確認此目錄未被追蹤並設定 Git 忽略規則。Codex 不修改忽略規則、設定或核准方式。
+在已連接 ai-mcp 的 Codex session 手動呼叫 `$claude-collab`。啟動需要 Python 3.11+、Git、環境變數 `CODEX_THREAD_ID`，以及主要 worktree 下 `.feather/claude-collab/` 的寫入權限。綁定工具會先在該目錄建立內容為 `*` 的 `.gitignore`，保留既有檔案和專案根目錄的規則。解除綁定後仍保留共用忽略檔。Git 已追蹤的檔案不受新增規則影響。
 
 [綁定工具](../skills/claude-collab/scripts/collab.py) 只執行 `git rev-parse --show-toplevel` 與 `git worktree list --porcelain -z`。每個 Codex session 在共用目錄有自己的 `<CODEX_THREAD_ID>.json`，記錄 Codex session、Claude session 及工作 checkout。無法寫入時啟動失敗，不改存其他位置。
+
+只有 Claude 在派工中指名的測試或測試套件可以間接使用 Git。測試可唯讀查詢專案 Git 資訊，初始化、提交或建立 worktree 等寫入只允許在隔離的暫存測試儲存庫內進行。專案的 linked worktree 仍共用 Git 狀態。禁止透過測試變更專案 Git 狀態、推送或發布。若無法確認測試及其準備、清理步驟的影響範圍，先停下來回報 Claude。
 
 1. 啟動會重置自己的綁定，然後結束當輪。第一則有效請求會綁定標頭中的完整 Claude session ID，並告知你綁定對象。其他來源只通知你，不執行。要更換對象，請重新呼叫技能。
 2. 後續每次派工都核對綁定，包括上下文壓縮後。狀態遺失或無法核實時停止接單，請你重新啟動。殘留檔案不會啟用技能。

@@ -58,6 +58,16 @@ def check_path(path: Path, *, directory: bool) -> None:
         raise ValueError(f"Unsafe state path: {path}")
 
 
+def ensure_ignore_file(folder: Path) -> None:
+    """Give all threads one local ignore file. Never replace a project's existing rules."""
+    path = folder / ".gitignore"
+    try:
+        with path.open("xb") as stream:
+            stream.write(b"*\n")
+    except FileExistsError:
+        check_path(path, directory=False)
+
+
 def write_state(path: Path, state: dict) -> None:
     stream = tempfile.NamedTemporaryFile(
         mode="w", encoding="utf-8", dir=path.parent, prefix=path.stem + ".", delete=False
@@ -92,6 +102,8 @@ def run(action: str, sender: str | None = None, client: str | None = None) -> di
         if action == "start":
             folder.mkdir(mode=0o700, exist_ok=True)
         check_path(folder, directory=True)
+    if action == "start":
+        ensure_ignore_file(folder)
     path = folder / (thread + ".json")
     identity = {"codex_session_id": thread, "worktree": str(current)}
 

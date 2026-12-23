@@ -36,7 +36,7 @@ Codex 可能以 `codex-feather:handoff` 等 plugin 命名空間顯示技能；�
 
 Plugin 另提供明確呼叫的 `$test-design`（靜態測試設計）與 `$test-speedup`（加速建議、增量分析與選擇性量測）。加速決策與量測保存在 `.feather/test-speedup/`；執行測試須有該量測範圍的授權。詳見[測試技能](docs/testing-skills.md)。這兩個技能隨 plugin 提供，不包含在獨立 handoff 安裝器內。
 
-手動呼叫 `$claude-collab` 後，Codex 會綁定第一個透過 ai-mcp 傳來有效請求的 Claude Code session。重新呼叫可更換對象，說「解除 Claude 協作模式」即可停止。Codex 只改派工列出的檔案，Git 僅用來定位工作與主要 worktree。提問、受阻或完成時會回覆 Claude 並結束當輪。使用前請由 Claude 設定 Git 忽略主要 worktree 的 `.feather/claude-collab/`，詳見[協作說明](docs/plugin.md#與-claude-code-協作)。
+手動呼叫 `$claude-collab` 後，Codex 會綁定第一個透過 ai-mcp 傳來有效請求的 Claude Code session。重新呼叫可更換對象，說「解除 Claude 協作模式」即可停止。綁定工具會在狀態目錄中建立缺少的 `.gitignore`。Codex 只改派工列出的檔案，指名測試可唯讀查詢專案 Git 資訊，Git 寫入限於隔離的暫存測試儲存庫。提問、受阻或完成時會回覆 Claude 並結束當輪。詳見[協作說明](docs/plugin.md#與-claude-code-協作)。
 
 ### Git worktree
 

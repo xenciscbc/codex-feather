@@ -36,7 +36,7 @@ After refreshing the plugin, ask setup to update the external configuration. Bef
 
 The plugin also includes `$test-design` for a static report of missing tests and `$test-speedup` for speed-up recommendations, incremental analysis and optional measurements. Both are explicitly invoked. Speed-up decisions and measurements live in `.feather/test-speedup/`; test execution requires authorization for the measurement scope. See [testing skills](docs/testing-skills.md). These two skills ship with the plugin, not the standalone handoff installer.
 
-Manually invoke `$claude-collab` to bind this Codex session to the first valid Claude Code request over ai-mcp. Invoke it again to change partners, or ask Codex to stop collaboration. Codex limits edits to the assigned files and uses Git only to locate the working and main checkouts. It replies once on questions, blockers or completion, then ends the turn. The [binding helper](skills/claude-collab/SKILL.md) needs Python 3.11+, `CODEX_THREAD_ID` and write access to the main worktree's `.feather/claude-collab/`. Have Claude exclude that directory from Git before use.
+Manually invoke `$claude-collab` to bind this Codex session to the first valid Claude Code request over ai-mcp. Invoke it again to change partners, or ask Codex to stop collaboration. Codex limits edits to assigned files and replies once on questions, blockers or completion. The [binding helper](skills/claude-collab/SKILL.md) needs Python 3.11+, Git, `CODEX_THREAD_ID` and write access to the main worktree's `.feather/claude-collab/`. It creates a local `.gitignore` there if absent. Explicitly assigned tests may read project Git data and perform Git writes only in disposable test repositories.
 
 ### Git worktrees
 

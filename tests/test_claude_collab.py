@@ -26,6 +26,7 @@ class BindingTests(unittest.TestCase):
         self.main = Path(scratch).resolve() / "main 工作"
         self.linked = self.main.parent / "linked checkout"
         self.folder = self.main / ".feather/claude-collab"
+        self.ignore = self.folder / ".gitignore"
         self.path = self.folder / "thread-A.json"
         self.current = self.linked
         self.enterContext(mock.patch.dict(os.environ, CODEX_THREAD_ID="thread-A"))
@@ -49,8 +50,50 @@ class BindingTests(unittest.TestCase):
         self.assertEqual(collab.run("check", CLAUDE, CLIENT)["status"], "matched")
         self.assertEqual(self.path.read_bytes(), before)
         self.assertEqual(collab.run("stop")["status"], "stopped")
-        self.assertEqual(list(self.folder.iterdir()), [])
+        self.assertEqual(list(self.folder.iterdir()), [self.ignore])
+        self.assertEqual(self.ignore.read_bytes(), b"*\n")
         self.assertFalse((self.linked / ".feather").exists())
+
+    def test_git_ignores_state_lock_and_ignore_file_without_root_changes(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=self.main, env=env, timeout=15)
+
+        git("init", "--quiet")
+        root_ignore = self.main / ".gitignore"
+        root_ignore.write_bytes(b"*.log\n")
+        before = git("status", "--porcelain", "-uall")
+        collab.run("start")
+        self.assertEqual(self.ignore.read_bytes(), b"*\n")
+        names = [f".feather/claude-collab/{name}" for name in
+                 (".gitignore", "thread-A.json", "thread-A.lock", "thread-A.tmp")]
+        ignored = git("check-ignore", "--", *names)
+        self.assertEqual(ignored.decode().splitlines(), names)
+        self.assertEqual(git("status", "--porcelain", "-uall"), before)
+        self.assertEqual(root_ignore.read_bytes(), b"*.log\n")
+
+    def test_existing_custom_rules_survive_restart_and_stop(self):
+        self.folder.mkdir(parents=True)
+        custom = b"# local rules\r\n*\r\n!keep.txt\r\n"
+        self.ignore.write_bytes(custom)
+        collab.run("start")
+        collab.run("bind", CLAUDE, CLIENT)
+        collab.run("start")
+        collab.run("stop")
+        self.assertEqual(self.ignore.read_bytes(), custom)
+        self.assertFalse((self.main / ".gitignore").exists())
+
+    def test_unsafe_ignore_path_refuses_start_before_creating_state_or_lock(self):
+        self.folder.mkdir(parents=True)
+        other = self.main / "untouched"
+        other.write_bytes(b"keep")
+        os.link(other, self.ignore)
+        with self.assertRaises(ValueError):
+            collab.run("start")
+        self.assertEqual(other.read_bytes(), b"keep")
+        self.assertEqual(list(self.folder.iterdir()), [self.ignore])
 
     def test_thread_isolation_and_explicit_restart(self):
         collab.run("start")
@@ -115,7 +158,7 @@ class BindingTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 collab.run("start")
         self.assertEqual(collab.run("check", CLAUDE, CLIENT)["status"], "matched")
-        self.assertEqual(list(self.folder.iterdir()), [self.path])
+        self.assertCountEqual(self.folder.iterdir(), [self.path, self.ignore])
         self.assertFalse((self.linked / ".feather").exists())
 
     def test_competing_writer_cannot_reset_or_remove_lock(self):
