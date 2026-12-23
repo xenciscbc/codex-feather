@@ -13,14 +13,14 @@
 
 ### 原生 Codex plugin
 
-Repository 包含 `handoff`、`handoff-list`、`handoff-save`、`handoff-resume`、`handoff-history`、`handoff-tidy`、`leases`、`worktrees`、`test-design`、`test-speedup`、`setup`、`model`、`auto-on` 與 `auto-off` 十四個 skills 的 plugin 封裝。可透過 Git marketplace 安裝已發布版本：
+Repository 包含 `handoff`、`handoff-list`、`handoff-save`、`handoff-resume`、`handoff-history`、`handoff-tidy`、`leases`、`worktrees`、`test-design`、`test-speedup`、`claude-collab`、`setup`、`model`、`auto-on` 與 `auto-off` 十五個 skills 的 plugin 封裝。可透過 Git marketplace 安裝已發布版本：
 
 ```powershell
 codex plugin marketplace add xenciscbc/codex-feather
 codex plugin add codex-feather@codex-feather
 ```
 
-Codex 可能以 `codex-feather:handoff` 等 plugin 命名空間顯示技能；其短名稱為 `handoff`／`handoff-list`／`handoff-save`／`handoff-resume`／`handoff-history`／`handoff-tidy`／`leases`／`worktrees`／`test-design`／`test-speedup`／`setup`／`model`／`auto-on`／`auto-off`，子 Agent 名稱不帶此前綴。
+Codex 可能以 `codex-feather:handoff` 等 plugin 命名空間顯示技能；其短名稱為 `handoff`／`handoff-list`／`handoff-save`／`handoff-resume`／`handoff-history`／`handoff-tidy`／`leases`／`worktrees`／`test-design`／`test-speedup`／`claude-collab`／`setup`／`model`／`auto-on`／`auto-off`，子 Agent 名稱不帶此前綴。
 
 開新 session，說「使用 setup 設定目前專案」或指定全域使用。Setup 先列出專案與使用者範圍的安裝狀態，再詢問要安裝、更新、移除或遷移哪一項；已指明的選擇不會重複詢問。
 
@@ -35,6 +35,8 @@ Codex 可能以 `codex-feather:handoff` 等 plugin 命名空間顯示技能；�
 更新 plugin 後，再請 setup 同步外部設定；移除 plugin 前，先讓 setup 清理受管理的角色與入口。既有獨立交接 skill 須明確選擇切換，setup 不會再安裝重複副本。詳見 [plugin 設定與生命週期](docs/plugin.md)。`v1.0.1` 及更早 tag 不含本次 plugin 封裝。
 
 Plugin 另提供明確呼叫的 `$test-design`（靜態測試設計）與 `$test-speedup`（加速建議、增量分析與選擇性量測）。加速決策與量測保存在 `.feather/test-speedup/`；執行測試須有該量測範圍的授權。詳見[測試技能](docs/testing-skills.md)。這兩個技能隨 plugin 提供，不包含在獨立 handoff 安裝器內。
+
+手動呼叫 `$claude-collab` 後，Codex 會綁定第一個透過 ai-mcp 傳來有效請求的 Claude Code session。重新呼叫可更換對象，說「解除 Claude 協作模式」即可停止。Codex 只改派工列出的檔案，Git 僅用來定位工作與主要 worktree。提問、受阻或完成時會回覆 Claude 並結束當輪。使用前請由 Claude 設定 Git 忽略主要 worktree 的 `.feather/claude-collab/`，詳見[協作說明](docs/plugin.md#與-claude-code-協作)。
 
 ### Git worktree
 

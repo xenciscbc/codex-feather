@@ -13,6 +13,10 @@ LEGACY_HANDOFF_ROOT = ".agents/skills/feather-handoff/"
 DELEGATION_SKILL = ".agents/skills/feather-delegation/SKILL.md"
 
 
+def has_delegation_header(content: bytes) -> bool:
+    return content.replace(b"\r\n", b"\n").startswith(b"---\nname: feather-delegation\n")
+
+
 def digest(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
@@ -70,7 +74,7 @@ class Bundle:
                     raise ValueError(f"Unverified payload: {source}")
                 validate_target(name, target, bundled=True)
                 if name == "delegation" and target == DELEGATION_SKILL:
-                    if not payload[source].replace(b"\r\n", b"\n").startswith(b"---\nname: feather-delegation\n"):
+                    if not has_delegation_header(payload[source]):
                         raise ValueError(f"Invalid delegation runtime skill: {source}")
                 if name == "delegation" and target != DELEGATION_SKILL:
                     role = tomllib.loads(payload[source].decode("utf-8-sig"))

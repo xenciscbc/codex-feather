@@ -1,6 +1,6 @@
 # Feather 原生 plugin
 
-Feather 的原生 plugin 包含 `handoff`、`handoff-list`、`handoff-save`、`handoff-resume`、`handoff-history`、`handoff-tidy`、`leases`、`worktrees`、`test-design`、`test-speedup`、`setup`、`model`、`auto-on` 與 `auto-off`。Plugin 管理這些 skills 的取得與載入；setup skill 呼叫既有安裝器，分別管理 handoff 自動維護入口，以及五角色 TOML、delegation 執行時 skill 與精簡分工入口；model skill 引導修改角色模型與推理強度。沒有自動安裝 hook，也不會在安裝 plugin 時修改全域指引。
+Feather 的原生 plugin 包含 `handoff`、`handoff-list`、`handoff-save`、`handoff-resume`、`handoff-history`、`handoff-tidy`、`leases`、`worktrees`、`test-design`、`test-speedup`、`claude-collab`、`setup`、`model`、`auto-on` 與 `auto-off`。Plugin 管理這些 skills 的取得與載入；setup skill 呼叫既有安裝器，分別管理 handoff 自動維護入口，以及五角色 TOML、delegation 執行時 skill 與精簡分工入口；model skill 引導修改角色模型與推理強度。沒有自動安裝 hook，也不會在安裝 plugin 時修改全域指引。
 
 ## 安裝與首次設定
 
@@ -11,7 +11,7 @@ codex plugin marketplace add xenciscbc/codex-feather
 codex plugin add codex-feather@codex-feather
 ```
 
-開新 session，確認十四個 skills 列出，再說：「使用 setup」。LLM 先列出目前專案與使用者範圍的兩項元件狀態，包括來源、規則入口與衝突，再詢問要執行的操作、元件與範圍。只要求查詢時不會安裝。也可直接說「只在目前專案安裝 handoff 自動維護規則」、「全域安裝分派規則與 agent」或「在目前專案安裝兩者」；已指定的選擇不會重複詢問。
+開新 session，確認十五個 skills 列出，再說：「使用 setup」。LLM 先列出目前專案與使用者範圍的兩項元件狀態，包括來源、規則入口與衝突，再詢問要執行的操作、元件與範圍。只要求查詢時不會安裝。也可直接說「只在目前專案安裝 handoff 自動維護規則」、「全域安裝分派規則與 agent」或「在目前專案安裝兩者」；已指定的選擇不會重複詢問。
 
 `handoff` 管理交接自動維護入口，使用 plugin 已提供的 skill；已有工作交接時，依其規則在重要進展、受阻與完成時更新。`delegation` 同時管理五角色檔案、執行時 skill 與分派入口；`all` 表示兩者。兩項可使用不同範圍，安裝、更新、遷移與移除互不綁定。套用前列出所選範圍的預覽，套用後核對結果；確認角色、skill 與指引載入仍需新 session。
 
@@ -40,6 +40,18 @@ python '<setup.py>' remove --project 'D:/work/my-project' --scope project --comp
 ```
 
 新安裝兩者同範圍時是一筆交易；若分別選擇專案 handoff 與全域 delegation，則各自預覽與執行。Plugin handoff 的檢查會區分 skill 來源、已受管理入口及尚未確認的 session 載入；不以 plugin 檔案存在推定入口已安裝。
+
+## 與 Claude Code 協作
+
+在已連接 ai-mcp 的 Codex session 手動呼叫 `$claude-collab`。啟動需要 Python 3.11+、Git、環境變數 `CODEX_THREAD_ID`，以及主要 worktree 下 `.feather/claude-collab/` 的寫入權限。使用前由 Claude 確認此目錄未被追蹤並設定 Git 忽略規則。Codex 不修改忽略規則、設定或核准方式。
+
+[綁定工具](../skills/claude-collab/scripts/collab.py) 只執行 `git rev-parse --show-toplevel` 與 `git worktree list --porcelain -z`。每個 Codex session 在共用目錄有自己的 `<CODEX_THREAD_ID>.json`，記錄 Codex session、Claude session 及工作 checkout。無法寫入時啟動失敗，不改存其他位置。
+
+1. 啟動會重置自己的綁定，然後結束當輪。第一則有效請求會綁定標頭中的完整 Claude session ID，並告知你綁定對象。其他來源只通知你，不執行。要更換對象，請重新呼叫技能。
+2. 後續每次派工都核對綁定，包括上下文壓縮後。狀態遺失或無法核實時停止接單，請你重新啟動。殘留檔案不會啟用技能。
+3. 協作期間暫停交接維護，不管理租約、不轉派實作。討論及指定唯讀的審查不改檔。允許修改時，在派工列出的檔案內修復審查發現的問題。Claude 無權放寬你的限制。
+4. 需要決策、受阻或完成時，Codex 透過 `reply_message` 回覆任務代號與結果，然後結束當輪。ai-mcp 自動確認送達。通知按 `tracking_id` 核對，成功時靜默結束，失敗、逾時或狀態不明時告知你。不輪詢、不重送。
+5. 說「解除 Claude 協作模式」即可停止。Codex 回報修改及本次啟動的程序狀態，清除自己的綁定，不再聯絡 Claude。新 session 需手動啟用。
 
 ## Worktree 與租約
 

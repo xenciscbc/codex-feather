@@ -1,6 +1,6 @@
 {
   "name": "codex-feather",
-  "version": "1.11.1",
+  "version": "1.12.0",
   "description": "Delegate bounded work and preserve resumable handoffs, with guided setup for native Codex roles.",
   "author": {
     "name": "xenciscbc"
@@ -10,7 +10,7 @@
   "interface": {
     "displayName": "Codex Feather",
     "shortDescription": "Guided role setup and resumable work handoffs.",
-    "longDescription": "Includes handoff, handoff-list, handoff-save, handoff-resume, handoff-history, handoff-tidy, leases, worktrees, test-design, test-speedup, setup, model, auto-on and auto-off. Set up custom roles and agent guidance, preserve resumable handoffs, coordinate Git worktrees with checkout leases, design focused tests and track test speed-up recommendations.",
+    "longDescription": "Includes handoff, handoff-list, handoff-save, handoff-resume, handoff-history, handoff-tidy, leases, worktrees, test-design, test-speedup, claude-collab, setup, model, auto-on and auto-off. Set up custom roles and agent guidance, preserve resumable handoffs, coordinate Git worktrees with checkout leases, design focused tests, track test speed-up recommendations and collaborate with Claude Code over ai-mcp.",
     "developerName": "xenciscbc",
     "category": "Productivity",
     "capabilities": ["Read", "Write"],

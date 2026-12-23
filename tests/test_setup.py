@@ -137,6 +137,9 @@ class SetupTest(unittest.TestCase):
         result = self.run_setup("install", "--components", "delegation")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.project / ".agents/skills/feather-delegation/SKILL.md").read_bytes(), skill.read_bytes())
+        checked = self.run_setup("check", "--components", "delegation")
+        self.assertEqual(checked.returncode, 0, checked.stderr + checked.stdout)
+        self.assertEqual(json.loads(checked.stdout)["runtime"]["roles"]["status"], "compatible")
 
     def test_handoff_lifecycle_accepts_line_ending_conversion(self):
         for initial, converted in ((b"\n", b"\r\n"), (b"\r\n", b"\n")):

@@ -2,7 +2,7 @@
 from pathlib import Path
 import tomllib
 
-from .bundle import DELEGATION_SKILL, ROLES
+from .bundle import DELEGATION_SKILL, ROLES, has_delegation_header
 from .environment import Environment, find_codex
 from .transaction import read_regular
 
@@ -27,7 +27,7 @@ def inspect(environment: Environment, components: dict, codex: str | None) -> di
             if path.as_posix().endswith(DELEGATION_SKILL):
                 try:
                     content = read_regular(path)
-                    if content is None or not content.startswith(b"---\nname: feather-delegation\n"):
+                    if content is None or not has_delegation_header(content):
                         issues.append(f"Missing or invalid delegation skill: {path}")
                 except (OSError, ValueError) as error:
                     issues.append(f"Cannot validate delegation skill {path}: {error}")
